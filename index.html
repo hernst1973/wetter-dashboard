@@ -37,7 +37,7 @@
 
   main {
     flex: 1; min-height: 0;
-    display: grid; grid-template-columns: minmax(380px, 5fr) 6fr; gap: 16px;
+    display: grid; grid-template-columns: minmax(420px, 6fr) 5fr; gap: 16px;
     padding: 16px 20px 20px;
   }
   .col { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
@@ -45,7 +45,7 @@
     background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
     padding: 16px; display: flex; flex-direction: column; min-height: 0;
   }
-  .head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .head { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 12px; }
   .head h2 { font-size: 15px; font-weight: 600; margin: 0; color: var(--muted); }
   .head .spacer { flex: 1; }
 
@@ -69,12 +69,12 @@
   .results small { color: var(--muted); }
 
   /* Wetter */
-  #now { display: flex; align-items: center; gap: 18px; }
-  #now .icon { font-size: 64px; line-height: 1; }
-  #now .temp { font-size: 64px; font-weight: 600; line-height: 1; }
-  #now .desc { font-size: 18px; }
+  #now { display: flex; align-items: center; gap: 14px; }
+  #now .icon { font-size: 44px; line-height: 1; }
+  #now .temp { font-size: 44px; font-weight: 600; line-height: 1; }
+  #now .desc { font-size: 16px; }
   #now .feels { color: var(--muted); font-size: 14px; margin-top: 4px; }
-  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0; }
   .fact b { display: block; font-size: 17px; font-weight: 600; }
   .fact span { color: var(--muted); font-size: 12px; }
   .strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; text-align: center;
@@ -82,12 +82,11 @@
   .strip div { font-size: 13px; }
   .strip .i { font-size: 22px; margin: 2px 0; }
   .strip .p { color: var(--blue); font-size: 12px; }
-  .days { margin-top: 12px; border-top: 1px solid var(--line); }
-  .day { display: grid; grid-template-columns: 70px 30px 1fr auto; align-items: center;
-         gap: 8px; padding: 6px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
-  .day:last-child { border-bottom: 0; }
+  .days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center;
+          margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
+  .day .i { font-size: 22px; margin: 2px 0; }
   .day .lo { color: var(--muted); }
-  .day .rain { color: var(--blue); font-size: 12px; }
+  .day .rain { color: var(--blue); font-size: 12px; min-height: 15px; }
 
   /* Züge */
   #trains { flex: 1; }
@@ -106,6 +105,10 @@
   .dep.cancel .dir, .dep.cancel .t { text-decoration: line-through; color: var(--muted); }
   .dep.cancel .late { text-decoration: none; }
   .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .station-select { background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 4px; padding: 7px 10px; font: inherit; font-size: 15px; min-width: 240px; }
+  .station-select:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+  @media (pointer: coarse) { .station-select { font-size: 18px; padding: 12px 14px; } }
   .chk { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
   #updated { color: var(--muted); font-size: 13px; }
   #refreshBtn { background: var(--panel); color: var(--text); border: 1px solid var(--line);
@@ -175,10 +178,8 @@
       <div class="head">
         <h2 id="stationTitle">Abfahrten</h2><div class="spacer"></div>
         <label class="chk"><input type="checkbox" id="onlyTrains" checked> Nur Züge</label>
-        <div class="search">
-          <input id="stationInput" type="search" placeholder="Bahnhof suchen …" autocomplete="off" aria-label="Bahnhof suchen">
-          <div class="results" id="stationResults"></div>
-        </div>
+        <label class="chk"><input type="checkbox" id="routeOnly" checked> Nur Züge mit Halt in Mering</label>
+        <select id="stationSelect" class="station-select" aria-label="Bahnhof wählen"></select>
       </div>
       <div id="board"></div>
       <div class="note" id="trainNote"></div>
@@ -206,13 +207,19 @@ const TRANSPORT_REST = "https://v6.db.transport.rest";   // Rückfall
 const RADAR_ZOOM = 9;                                     // Radar-Zoom (6 = Region, 9 = nah am Ort)
 const REFRESH_MIN = 5;                                    // Aktualisierung in Minuten
 
+const STATIONS = [
+  { name: "Mering",                      queries: ["Mering", "Mering Bahnhof"],                          re: /mering/, at: /^mering(bf|bahnhof)?$/ },
+  { name: "Augsburg Hbf",                queries: ["Augsburg Hbf", "Augsburg Hauptbahnhof"],             re: /augsburg.*(hbf|hauptbahnhof)/, at: /^augsburg(hbf|hauptbahnhof)$/ },
+  { name: "Augsburg Haunstetter Straße", queries: ["Augsburg Haunstetterstraße", "Haunstetter Straße Augsburg"], re: /haunstetter/, at: /haunstetter/ },
+  { name: "München Hbf",                 queries: ["München Hbf", "München Hauptbahnhof"],               re: /munchen.*(hbf|hauptbahnhof)/, at: /^munchen(hbf|hauptbahnhof)$/ }
+];
 const DEFAULTS = {
   place:   { name: "Mering", lat: 48.2657, lon: 10.9906 },
   station: { name: "Augsburg Hbf" }
 };
 let S;
 try { S = JSON.parse(localStorage.getItem("dashboard")) || DEFAULTS; } catch { S = DEFAULTS; }
-if (!S.station || !S.station.provider) S.station = { name: (S.station && S.station.name) || "Augsburg Hbf" };
+if (!S.station || !STATIONS.some(x => x.name === S.station.name)) S.station = { name: "Augsburg Hbf" };
 const save = () => { try { localStorage.setItem("dashboard", JSON.stringify(S)); } catch {} };
 
 const $ = id => document.getElementById(id);
@@ -294,8 +301,12 @@ async function searchStations(q) {
   if (lastErr) throw lastErr;
   return [];
 }
-setupSearch($("stationInput"), $("stationResults"), searchStations, it => {
-  S.station = { id: it.id, name: it.label, provider: it.provider }; save();
+const sel = $("stationSelect");
+STATIONS.forEach(st => { const o = document.createElement("option"); o.value = o.textContent = st.name; sel.appendChild(o); });
+sel.value = S.station.name;
+sel.addEventListener("change", () => {
+  S.station = { name: sel.value }; save();
+  $("board").innerHTML = '<div class="note">Lade Abfahrten …</div>';
   loadTrains();
 });
 
@@ -355,9 +366,9 @@ async function loadWeather() {
     const d = j.daily;
     $("days").innerHTML = d.time.map((t, i) => {
       const name = i === 0 ? "Heute" : new Date(t + "T12:00").toLocaleDateString("de-DE", { weekday: "short" });
-      return '<div class="day"><span>' + name + '</span><span>' + wmo(d.weather_code[i])[0] + '</span>' +
-             '<span class="rain">' + (d.precipitation_sum[i] > 0 ? d.precipitation_sum[i] + " mm" : "") + '</span>' +
-             '<span>' + Math.round(d.temperature_2m_max[i]) + '° <span class="lo">' + Math.round(d.temperature_2m_min[i]) + '°</span></span></div>';
+      return '<div class="day"><div>' + name + '</div><div class="i">' + wmo(d.weather_code[i])[0] + '</div>' +
+             '<div>' + Math.round(d.temperature_2m_max[i]) + '° <span class="lo">' + Math.round(d.temperature_2m_min[i]) + '°</span></div>' +
+             '<div class="rain">' + (d.precipitation_sum[i] > 0 ? d.precipitation_sum[i] + " mm" : "") + '</div></div>';
     }).join("");
   } catch (e) {
     $("weatherErr").textContent = "Wetterdaten konnten nicht geladen werden. Läuft die Internetverbindung?";
@@ -366,7 +377,7 @@ async function loadWeather() {
 
 // ---------- Züge ----------
 async function departuresTransitous(id) {
-  const r = await fetch(TRANSITOUS + "/stoptimes?n=40&stopId=" + encodeURIComponent(id));
+  const r = await fetch(TRANSITOUS + "/stoptimes?n=60&stopId=" + encodeURIComponent(id));
   if (!r.ok) throw new Error(r.status);
   const j = await r.json();
   return (j.stopTimes || []).map(st => {
@@ -377,7 +388,8 @@ async function departuresTransitous(id) {
       planned: new Date(planned), actual: new Date(p.departure || planned),
       realtime: !!st.realTime, cancelled: !!(st.cancelled || p.cancelled || st.tripCancelled),
       line: st.routeShortName || st.displayName || "", direction: st.headsign || "",
-      platform: p.track || p.scheduledTrack || "", mode: st.mode || ""
+      platform: p.track || p.scheduledTrack || "", mode: st.mode || "",
+      tripId: st.tripId, provider: "transitous"
     };
   }).filter(Boolean);
 }
@@ -389,24 +401,113 @@ async function departuresRest(id) {
     planned: new Date(d.plannedWhen || d.when), actual: new Date(d.when || d.plannedWhen),
     realtime: d.delay != null, cancelled: !!d.cancelled,
     line: (d.line && d.line.name) || "", direction: d.direction || "",
-    platform: d.platform || d.plannedPlatform || "", mode: (d.line && d.line.product) || ""
+    platform: d.platform || d.plannedPlatform || "", mode: (d.line && d.line.product) || "",
+    tripId: d.tripId, provider: "rest"
   }));
 }
+const TRAIN_RE = /rail|suburban|long_distance|national|regional/i;
+const isTrain = d => !d.mode || TRAIN_RE.test(d.mode);
+const stationDef = () => STATIONS.find(x => x.name === S.station.name) || STATIONS[1];
+const norm = t => t.toLowerCase().replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "ss").replace(/[^a-z0-9]/g, "");
+
+// Sucht die passende Haltestelle (bevorzugt eine mit Zugverkehr) und merkt sie sich
 async function ensureStation() {
-  if (S.station.id && S.station.provider) return true;
-  const res = await searchStations(S.station.name);
-  if (!res.length) return false;
-  S.station = { id: res[0].id, name: res[0].label, provider: res[0].provider }; save();
-  return true;
+  if (S.station.id && S.station.provider) return;
+  const def = stationDef();
+  let cands = [];
+  for (const q of def.queries) { try { cands = cands.concat(await searchStations(q)); } catch (e) {} }
+  const seen = new Set();
+  cands = cands.filter(c => { const k = c.provider + c.id; if (seen.has(k)) return false; seen.add(k); return true; });
+  let match = cands.filter(c => def.re.test(norm(c.label))).sort((a, b) => a.label.length - b.label.length);
+  if (!match.length) match = cands;
+  match = match.slice(0, 4);
+  if (!match.length) throw new Error("Bahnhof nicht gefunden");
+  let chosen = match[0];
+  for (const c of match) {
+    try {
+      const deps = await (c.provider === "rest" ? departuresRest : departuresTransitous)(c.id);
+      if (deps.some(isTrain)) { chosen = c; break; }
+    } catch (e) {}
+  }
+  S.station = { name: def.name, id: chosen.id, provider: chosen.provider }; save();
 }
 
-let lastDeps = [], lastSource = "";
-function renderTrains() {
-  const only = $("onlyTrains").checked;
-  const list = lastDeps
-    .filter(d => !only || !d.mode || /rail|suburban|long_distance|national|regional/i.test(d.mode))
-    .sort((a, b) => a.actual - b.actual).slice(0, 15);
-  if (!list.length) { $("board").innerHTML = '<div class="note">Keine Abfahrten gefunden.</div>'; return; }
+let lastDeps = [], lastSource = "", renderSeq = 0;
+
+// ----- Filter: Züge mit Halt in Mering -----
+// In Mering selbst halten alle Züge dort. An anderen Bahnhöfen wird per Halteliste geprüft,
+// ob der Zug danach in Mering hält (egal ob weiter Richtung Augsburg, München oder Geltendorf).
+const tripCache = new Map();
+const LONG_RE = /long_distance|highspeed|night|coach|national/i;   // ICE/IC halten nicht in Mering
+const MERING_RE = /^mering(bf|bahnhof)?$/;
+
+async function tripStops(d) {
+  if (!d.tripId) return null;
+  const key = d.provider + "|" + d.tripId;
+  if (tripCache.has(key)) return tripCache.get(key);
+  let names = null;
+  try {
+    if (d.provider === "rest") {
+      const r = await fetch(TRANSPORT_REST + "/trips/" + encodeURIComponent(d.tripId) + "?stopovers=true&language=de");
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json(), t = j.trip || j;
+      names = (t.stopovers || []).map(x => x.stop && x.stop.name).filter(Boolean);
+    } else {
+      const r = await fetch(TRANSITOUS + "/trip?tripId=" + encodeURIComponent(d.tripId));
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json();
+      names = [];
+      (j.legs || []).forEach(l => {
+        if (l.from && l.from.name) names.push(l.from.name);
+        (l.intermediateStops || []).forEach(p => p && p.name && names.push(p.name));
+        if (l.to && l.to.name) names.push(l.to.name);
+      });
+    }
+    if (!names.length) names = null;
+  } catch (e) { names = null; }
+  if (names) tripCache.set(key, names);
+  return names;
+}
+function onRoute(names) {
+  const n = names.map(norm), def = stationDef();
+  let i = n.findIndex(x => def.at.test(x));
+  if (i < 0) i = -1;                        // Haltestelle nicht gefunden: ganze Fahrt prüfen
+  const rest = n.slice(i + 1);              // nur Halte NACH dem gewählten Bahnhof (= Fahrtrichtung)
+  return rest.some(x => MERING_RE.test(x));
+}
+async function filterRoute(list) {
+  if (stationDef().name === "Mering") return { list: list.filter(isTrain), failed: false };   // alle Züge in Mering
+  const cands = list.filter(d => isTrain(d) && !LONG_RE.test(d.mode || "")).slice(0, 25);
+  const found = []; let ok = 0;
+  for (let i = 0; i < cands.length; i += 6) {
+    const batch = cands.slice(i, i + 6);
+    const res = await Promise.all(batch.map(tripStops));
+    res.forEach((names, k) => { if (names) { ok++; if (onRoute(names)) found.push(batch[k]); } });
+  }
+  if (cands.length && !ok) return { list: cands, failed: true };
+  return { list: found, failed: false };
+}
+
+async function renderTrains() {
+  const my = ++renderSeq;
+  const route = $("routeOnly").checked, only = $("onlyTrains").checked;
+  let list = lastDeps.filter(d => !(only || route) || isTrain(d)).sort((a, b) => a.actual - b.actual);
+  let note = "";
+  if (route) {
+    $("trainNote").textContent = "Prüfe Strecken …";
+    const r = await filterRoute(list);
+    if (my !== renderSeq) return;            // neuere Anfrage läuft schon
+    list = r.list;
+    if (r.failed) note = " · Streckenfilter nicht möglich, zeige alle Regionalzüge";
+  }
+  list = list.slice(0, 15);
+  if (!list.length) {
+    $("board").innerHTML = '<div class="note">' + (route
+      ? 'Keine Züge mit Halt in Mering gefunden. Falls an diesem Bahnhof keine Züge nach Mering fahren, hilft es, „Nur Züge mit Halt in Mering“ auszuschalten.'
+      : 'Keine Abfahrten gefunden.') + '</div>';
+    $("trainNote").textContent = "Stand " + fmtTime(new Date()) + " · Quelle: " + lastSource + note;
+    return;
+  }
   $("board").innerHTML = list.map(d => {
     const delayMin = d.realtime ? Math.round((d.actual - d.planned) / 60000) : null;
     let status = "";
@@ -419,20 +520,22 @@ function renderTrains() {
       '<div class="dir">' + esc(d.direction) + '</div>' +
       '<div class="gl">' + (d.platform ? "Gl. " + esc(d.platform) : "") + '</div></div>';
   }).join("");
-  $("trainNote").textContent = "Stand " + fmtTime(new Date()) + " · Quelle: " + lastSource;
+  $("trainNote").textContent = "Stand " + fmtTime(new Date()) + " · Quelle: " + lastSource + note;
 }
 $("onlyTrains").addEventListener("change", renderTrains);
+$("routeOnly").checked = S.routeOnly !== false;
+$("routeOnly").addEventListener("change", () => { S.routeOnly = $("routeOnly").checked; save(); renderTrains(); });
 
 async function loadTrains() {
   try {
-    if (!(await ensureStation())) throw new Error("Bahnhof nicht gefunden");
-    $("stationTitle").textContent = "Abfahrten " + S.station.name;
+    await ensureStation();
+    $("stationTitle").textContent = "Abfahrten";
     try {
       lastDeps = await (S.station.provider === "rest" ? departuresRest : departuresTransitous)(S.station.id);
       lastSource = S.station.provider === "rest" ? "db.transport.rest" : "Transitous";
     } catch (e) {
       // Rückfall: denselben Bahnhof beim anderen Anbieter suchen
-      const res = await (S.station.provider === "rest" ? searchTransitous : searchTransportRest)(S.station.name);
+      const res = await (S.station.provider === "rest" ? searchTransitous : searchTransportRest)(stationDef().queries[0]);
       if (!res.length) throw e;
       lastDeps = await (res[0].provider === "rest" ? departuresRest : departuresTransitous)(res[0].id);
       lastSource = res[0].provider === "rest" ? "db.transport.rest" : "Transitous";
