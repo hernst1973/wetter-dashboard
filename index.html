@@ -105,8 +105,11 @@
   .dep.cancel .dir, .dep.cancel .t { text-decoration: line-through; color: var(--muted); }
   .dep.cancel .late { text-decoration: none; }
   .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .sel { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+  .dep .arr { display: block; color: var(--muted); font-size: 12px; }
+  .chk input:disabled + span, .chk:has(input:disabled) { opacity: .45; }
   .station-select { background: var(--bg); color: var(--text); border: 1px solid var(--line);
-    border-radius: 4px; padding: 7px 10px; font: inherit; font-size: 15px; min-width: 240px; }
+    border-radius: 4px; padding: 7px 10px; font: inherit; font-size: 15px; min-width: 190px; }
   .station-select:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
   @media (pointer: coarse) { .station-select { font-size: 18px; padding: 12px 14px; } }
   .chk { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
@@ -179,7 +182,8 @@
         <h2 id="stationTitle">Abfahrten</h2><div class="spacer"></div>
         <label class="chk"><input type="checkbox" id="onlyTrains" checked> Nur Züge</label>
         <label class="chk"><input type="checkbox" id="routeOnly" checked> Nur Züge mit Halt in Mering</label>
-        <select id="stationSelect" class="station-select" aria-label="Bahnhof wählen"></select>
+        <label class="sel">Von <select id="stationSelect" class="station-select" aria-label="Abfahrtsbahnhof"></select></label>
+        <label class="sel">Nach <select id="targetSelect" class="station-select" aria-label="Zielbahnhof"></select></label>
       </div>
       <div id="board"></div>
       <div class="note" id="trainNote"></div>
@@ -301,8 +305,29 @@ async function searchStations(q) {
   if (lastErr) throw lastErr;
   return [];
 }
-const sel = $("stationSelect");
+const sel = $("stationSelect"), tsel = $("targetSelect");
 STATIONS.forEach(st => { const o = document.createElement("option"); o.value = o.textContent = st.name; sel.appendChild(o); });
+sel.value = S.station.name;
+function fillTargets() {
+  tsel.innerHTML = "";
+  const all = document.createElement("option"); all.value = ""; all.textContent = "Alle Ziele"; tsel.appendChild(all);
+  STATIONS.filter(st => st.name !== S.station.name).forEach(st => {
+    const o = document.createElement("option"); o.value = o.textContent = st.name; tsel.appendChild(o);
+  });
+  if (!STATIONS.some(st => st.name === S.target && st.name !== S.station.name)) S.target = "";
+  tsel.value = S.target || "";
+  $("routeOnly").disabled = !!S.target;      // mit gewähltem Ziel ersetzt es den Mering-Filter
+}
+fillTargets();
+sel.addEventListener("change", () => {
+  S.station = { name: sel.value }; fillTargets(); save();
+  $("board").innerHTML = '<div class="note">Lade Abfahrten …</div>';
+  loadTrains();
+});
+tsel.addEventListener("change", () => {
+  S.target = tsel.value; $("routeOnly").disabled = !!S.target; save();
+  renderTrains();
+});
 sel.value = S.station.name;
 sel.addEventListener("change", () => {
   S.station = { name: sel.value }; save();
@@ -434,55 +459,67 @@ async function ensureStation() {
 
 let lastDeps = [], lastSource = "", renderSeq = 0;
 
-// ----- Filter: Züge mit Halt in Mering -----
-// In Mering selbst halten alle Züge dort. An anderen Bahnhöfen wird per Halteliste geprüft,
-// ob der Zug danach in Mering hält (egal ob weiter Richtung Augsburg, München oder Geltendorf).
+// ----- Filter: Ziel bzw. Halt in Mering -----
+// Per Halteliste jeder Fahrt wird geprüft, ob der Zug nach dem gewählten Bahnhof am Ziel hält.
+// Ohne gewähltes Ziel gilt (wenn angehakt): Halt in Mering. In Mering selbst halten alle dort.
 const tripCache = new Map();
 const LONG_RE = /long_distance|highspeed|night|coach|national/i;   // ICE/IC halten nicht in Mering
-const MERING_RE = /^mering(bf|bahnhof)?$/;
 
 async function tripStops(d) {
   if (!d.tripId) return null;
   const key = d.provider + "|" + d.tripId;
   if (tripCache.has(key)) return tripCache.get(key);
-  let names = null;
+  let stops = null;
   try {
     if (d.provider === "rest") {
       const r = await fetch(TRANSPORT_REST + "/trips/" + encodeURIComponent(d.tripId) + "?stopovers=true&language=de");
       if (!r.ok) throw new Error(r.status);
       const j = await r.json(), t = j.trip || j;
-      names = (t.stopovers || []).map(x => x.stop && x.stop.name).filter(Boolean);
+      stops = (t.stopovers || []).filter(x => x.stop && x.stop.name)
+        .map(x => ({ name: x.stop.name, arr: x.arrival || x.plannedArrival || null }));
     } else {
       const r = await fetch(TRANSITOUS + "/trip?tripId=" + encodeURIComponent(d.tripId));
       if (!r.ok) throw new Error(r.status);
       const j = await r.json();
-      names = [];
+      stops = [];
       (j.legs || []).forEach(l => {
-        if (l.from && l.from.name) names.push(l.from.name);
-        (l.intermediateStops || []).forEach(p => p && p.name && names.push(p.name));
-        if (l.to && l.to.name) names.push(l.to.name);
+        if (l.from && l.from.name) stops.push({ name: l.from.name, arr: null });
+        (l.intermediateStops || []).forEach(q => q && q.name && stops.push({ name: q.name, arr: q.arrival || q.scheduledArrival || null }));
+        if (l.to && l.to.name) stops.push({ name: l.to.name, arr: l.to.arrival || l.to.scheduledArrival || null });
       });
     }
-    if (!names.length) names = null;
-  } catch (e) { names = null; }
-  if (names) tripCache.set(key, names);
-  return names;
+    if (!stops.length) stops = null;
+  } catch (e) { stops = null; }
+  if (stops) tripCache.set(key, stops);
+  return stops;
 }
-function onRoute(names) {
-  const n = names.map(norm), def = stationDef();
-  let i = n.findIndex(x => def.at.test(x));
-  if (i < 0) i = -1;                        // Haltestelle nicht gefunden: ganze Fahrt prüfen
-  const rest = n.slice(i + 1);              // nur Halte NACH dem gewählten Bahnhof (= Fahrtrichtung)
-  return rest.some(x => MERING_RE.test(x));
+// Liefert den Halt am Ziel NACH dem gewählten Bahnhof (= in Fahrtrichtung) oder null
+function findTarget(stops, target) {
+  const n = stops.map(x => norm(x.name)), def = stationDef();
+  const i = n.findIndex(x => def.at.test(x));      // -1: Haltestelle nicht gefunden -> ganze Fahrt prüfen
+  for (let k = i + 1; k < n.length; k++) if (target.at.test(n[k])) return stops[k];
+  return null;
 }
-async function filterRoute(list) {
-  if (stationDef().name === "Mering") return { list: list.filter(isTrain), failed: false };   // alle Züge in Mering
-  const cands = list.filter(d => isTrain(d) && !LONG_RE.test(d.mode || "")).slice(0, 25);
+function activeTarget() {
+  if (S.target) return STATIONS.find(x => x.name === S.target) || null;
+  if ($("routeOnly").checked && stationDef().name !== "Mering") return STATIONS.find(x => x.name === "Mering");
+  return null;
+}
+async function filterRoute(list, target) {
+  list.forEach(d => { d.arrAt = null; });
+  if (!target) return { list: list.filter(isTrain), failed: false };
+  // Nur wenn nach Mering gefiltert wird, sind Fernzüge uninteressant (halten dort nicht)
+  const cands = list.filter(d => isTrain(d) && (target.name !== "Mering" || !LONG_RE.test(d.mode || ""))).slice(0, 30);
   const found = []; let ok = 0;
   for (let i = 0; i < cands.length; i += 6) {
     const batch = cands.slice(i, i + 6);
     const res = await Promise.all(batch.map(tripStops));
-    res.forEach((names, k) => { if (names) { ok++; if (onRoute(names)) found.push(batch[k]); } });
+    res.forEach((stops, k) => {
+      if (!stops) return;
+      ok++;
+      const hit = findTarget(stops, target);
+      if (hit) { batch[k].arrAt = hit.arr ? new Date(hit.arr) : null; found.push(batch[k]); }
+    });
   }
   if (cands.length && !ok) return { list: cands, failed: true };
   return { list: found, failed: false };
@@ -490,22 +527,26 @@ async function filterRoute(list) {
 
 async function renderTrains() {
   const my = ++renderSeq;
-  const route = $("routeOnly").checked, only = $("onlyTrains").checked;
-  let list = lastDeps.filter(d => !(only || route) || isTrain(d)).sort((a, b) => a.actual - b.actual);
+  const target = activeTarget(), only = $("onlyTrains").checked;
+  let list = lastDeps.filter(d => !(only || target) || isTrain(d)).sort((a, b) => a.actual - b.actual);
   let note = "";
-  if (route) {
-    $("trainNote").textContent = "Prüfe Strecken …";
-    const r = await filterRoute(list);
+  if (target) {
+    $("trainNote").textContent = "Prüfe Fahrten …";
+    const r = await filterRoute(list, target);
     if (my !== renderSeq) return;            // neuere Anfrage läuft schon
     list = r.list;
-    if (r.failed) note = " · Streckenfilter nicht möglich, zeige alle Regionalzüge";
+    if (r.failed) note = " · Zielfilter nicht möglich (Fahrtdaten nicht abrufbar), zeige alle Züge";
+  } else {
+    list.forEach(d => { d.arrAt = null; });
   }
   list = list.slice(0, 15);
+  const src = "Stand " + fmtTime(new Date()) + " · Quelle: " + lastSource;
   if (!list.length) {
-    $("board").innerHTML = '<div class="note">' + (route
-      ? 'Keine Züge mit Halt in Mering gefunden. Falls an diesem Bahnhof keine Züge nach Mering fahren, hilft es, „Nur Züge mit Halt in Mering“ auszuschalten.'
+    $("board").innerHTML = '<div class="note">' + (S.target
+      ? 'Keine Züge von ' + esc(S.station.name) + ' nach ' + esc(S.target) + ' gefunden.'
+      : target ? 'Keine Züge mit Halt in Mering gefunden. Falls hier keine Züge nach Mering fahren, hilft es, „Nur Züge mit Halt in Mering“ auszuschalten.'
       : 'Keine Abfahrten gefunden.') + '</div>';
-    $("trainNote").textContent = "Stand " + fmtTime(new Date()) + " · Quelle: " + lastSource + note;
+    $("trainNote").textContent = src + note;
     return;
   }
   $("board").innerHTML = list.map(d => {
@@ -514,13 +555,14 @@ async function renderTrains() {
     if (d.cancelled) status = '<span class="late">fällt aus</span>';
     else if (delayMin > 0) status = '<span class="late">+' + delayMin + ' (' + fmtTime(d.actual) + ')</span>';
     else if (delayMin === 0) status = '<span class="ok">pünktlich</span>';
+    const arr = (S.target && d.arrAt) ? '<span class="arr">an ' + esc(S.target) + " " + fmtTime(d.arrAt) + '</span>' : "";
     return '<div class="dep' + (d.cancelled ? " cancel" : "") + '">' +
       '<div class="t">' + fmtTime(d.planned) + status + '</div>' +
       '<div class="line">' + esc(d.line) + '</div>' +
-      '<div class="dir">' + esc(d.direction) + '</div>' +
+      '<div class="dir">' + esc(d.direction) + arr + '</div>' +
       '<div class="gl">' + (d.platform ? "Gl. " + esc(d.platform) : "") + '</div></div>';
   }).join("");
-  $("trainNote").textContent = "Stand " + fmtTime(new Date()) + " · Quelle: " + lastSource + note;
+  $("trainNote").textContent = src + (S.target ? " · nach " + S.target : "") + note;
 }
 $("onlyTrains").addEventListener("change", renderTrains);
 $("routeOnly").checked = S.routeOnly !== false;
