@@ -27,179 +27,208 @@
     font-family: Bahnschrift, "Segoe UI", system-ui, sans-serif;
     display: flex; flex-direction: column;
   }
-  header {
-    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-    padding: 12px 20px; border-bottom: 1px solid var(--line);
-  }
-  header h1 { font-size: 18px; font-weight: 600; margin: 0 auto 0 0; }
-  #clock { font-size: 28px; font-variant-numeric: tabular-nums; }
-  #date { color: var(--muted); font-size: 14px; }
+  button { font: inherit; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
 
-  main {
-    flex: 1; min-height: 0;
-    display: grid; grid-template-columns: minmax(420px, 6fr) 5fr; gap: 16px;
-    padding: 16px 20px 20px;
+  /* ---------- Kopfzeile: Uhr · aktuelles Wetter · Warnungen ---------- */
+  header {
+    display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap;
+    padding: 10px 20px; border-bottom: 1px solid var(--line);
   }
-  .col { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+  .clockbox { display: flex; flex-direction: column; line-height: 1.1; }
+  #clock { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #date { color: var(--muted); font-size: 13px; }
+  #now { display: flex; align-items: center; gap: 12px; flex: 0 1 auto; min-width: 0; }
+  #now .icon { font-size: 38px; line-height: 1; }
+  #now .temp { font-size: 38px; font-weight: 600; line-height: 1; }
+  #now .desc { font-size: 15px; }
+  #now .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  #warn { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; }
+  .chip {
+    border: 0; border-radius: 4px; padding: 7px 12px; font-size: 14px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  }
+  .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip small { font-weight: 400; opacity: .85; }
+  .sev-minor    { background: #ffd84d; color: #1b1b1b; }
+  .sev-moderate { background: #ff9a2e; color: #1b1b1b; }
+  .sev-severe   { background: #e8423f; color: #fff; }
+  .sev-extreme  { background: #a03ad8; color: #fff; }
+  .chip.none { background: none; color: var(--muted); font-weight: 400; cursor: default; padding-left: 0; }
+  .actions { display: flex; align-items: center; gap: 10px; }
+  #updated { color: var(--muted); font-size: 13px; }
+  .btn { background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 4px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+  .btn:hover { border-color: var(--amber); }
+  #warnDetail { max-height: 28vh; overflow: auto; margin: 0 20px; padding: 12px 16px; border-radius: 0 0 6px 6px;
+    background: var(--panel); border: 1px solid var(--line); border-top: 0; font-size: 14px; }
+  #warnDetail h3 { margin: 0 0 4px; font-size: 15px; }
+  #warnDetail p { margin: 4px 0; color: var(--text); }
+  #warnDetail .when { color: var(--muted); font-size: 13px; }
+  #warnDetail + #warnDetail { border-radius: 0; }
+
+  /* ---------- Hauptbereich ---------- */
+  main { flex: 1; min-height: 0; display: grid; gap: 14px; padding: 14px 20px 18px; }
   section {
     background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
-    padding: 16px; display: flex; flex-direction: column; min-height: 0;
+    padding: 14px 16px; display: flex; flex-direction: column; min-height: 0; min-width: 0;
   }
-  .head { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 12px; }
+  #trains { grid-area: trains; }
+  #radarwrap { grid-area: radar; }
+  #weather { grid-area: weather; }
+
+  /* Querformat: Züge links über die volle Höhe, rechts Radar und darunter die Vorhersage */
+  @media (orientation: landscape) {
+    main { grid-template-columns: 11fr 10fr; grid-template-rows: 1fr auto;
+           grid-template-areas: "trains radar" "trains weather"; }
+  }
+  /* Hochformat: Radar oben, dann die nächsten Züge, unten die Vorhersage */
+  @media (orientation: portrait) {
+    main { grid-template-columns: 1fr; grid-template-rows: minmax(300px, 1fr) auto auto;
+           grid-template-areas: "radar" "trains" "weather"; }
+    #warn { flex-basis: 100%; order: 5; }
+    #updated { display: none; }
+    #board { flex: none; }           /* Zugliste so hoch wie die 5 Züge, Rest bekommt das Radar */
+    #map { min-height: 180px; }
+  }
+  @media (orientation: landscape) { #map { min-height: 120px; } }
+  /* Sehr kleine Bildschirme (Handy): einfach untereinander und scrollen */
+  @media (max-width: 600px) {
+    body { height: auto; display: block; }
+    main { grid-template-rows: 340px auto auto; }
+  }
+
+  .head { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 10px; }
   .head h2 { font-size: 15px; font-weight: 600; margin: 0; color: var(--muted); }
   .head .spacer { flex: 1; }
 
-  /* Suche */
+  /* Ortssuche */
   .search { position: relative; }
   .search input {
     background: var(--bg); color: var(--text); border: 1px solid var(--line);
-    border-radius: 4px; padding: 7px 10px; font: inherit; font-size: 14px; width: 230px;
+    border-radius: 4px; padding: 6px 10px; font: inherit; font-size: 14px; width: 200px;
   }
-  .search input:focus-visible, button:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
   .results {
-    position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 1000;
+    position: absolute; right: 0; bottom: 100%; margin-bottom: 4px; z-index: 1000;
     background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
     min-width: 100%; max-height: 260px; overflow: auto; display: none;
   }
   .results button {
     display: block; width: 100%; text-align: left; background: none; color: var(--text);
-    border: 0; padding: 8px 10px; font: inherit; font-size: 14px; cursor: pointer;
+    border: 0; padding: 8px 10px; font-size: 14px; cursor: pointer;
   }
   .results button:hover { background: var(--panel); }
   .results small { color: var(--muted); }
 
-  /* Wetter */
-  #now { display: flex; align-items: center; gap: 14px; }
-  #now .icon { font-size: 44px; line-height: 1; }
-  #now .temp { font-size: 44px; font-weight: 600; line-height: 1; }
-  #now .desc { font-size: 16px; }
-  #now .feels { color: var(--muted); font-size: 14px; margin-top: 4px; }
-  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0; }
-  .fact b { display: block; font-size: 17px; font-weight: 600; }
+  /* Vorhersage */
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+  .fact b { display: block; font-size: 16px; font-weight: 600; }
   .fact span { color: var(--muted); font-size: 12px; }
   .strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; text-align: center;
-           border-top: 1px solid var(--line); padding-top: 12px; }
+           border-top: 1px solid var(--line); padding-top: 10px; }
   .strip div { font-size: 13px; }
-  .strip .i { font-size: 22px; margin: 2px 0; }
+  .strip .i { font-size: 20px; margin: 2px 0; }
   .strip .p { color: var(--blue); font-size: 12px; }
   .days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center;
           margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
-  .day .i { font-size: 22px; margin: 2px 0; }
+  .day .i { font-size: 20px; margin: 2px 0; }
   .day .lo { color: var(--muted); }
   .day .rain { color: var(--blue); font-size: 12px; min-height: 15px; }
+  .err { color: var(--red); padding: 6px 0; font-size: 14px; }
+  .err:empty { display: none; }
 
   /* Züge */
-  #trains { flex: 1; }
-  #board { overflow: auto; flex: 1; min-height: 120px; }
+  #board { overflow: auto; flex: 1; min-height: 0; }
   .dep {
-    display: grid; grid-template-columns: 58px 62px 1fr 52px; gap: 10px; align-items: baseline;
-    padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px;
+    display: grid; grid-template-columns: 86px 64px 1fr 56px; gap: 12px; align-items: baseline;
+    padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 17px;
   }
   .dep:last-child { border-bottom: 0; }
-  .dep .t { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; }
-  .dep .late { color: var(--red); font-size: 12px; display: block; font-weight: 400; }
-  .dep .ok { color: var(--green); font-size: 12px; display: block; font-weight: 400; }
+  .dep .t { font-variant-numeric: tabular-nums; font-size: 21px; font-weight: 600; }
+  .dep .late { color: var(--red); font-size: 13px; display: block; font-weight: 400; }
+  .dep .ok { color: var(--green); font-size: 13px; display: block; font-weight: 400; }
   .dep .line { color: var(--amber); font-weight: 600; }
   .dep .dir { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dep .arr { display: block; color: var(--muted); font-size: 13px; }
   .dep .gl { text-align: right; color: var(--amber); font-weight: 600; }
   .dep.cancel .dir, .dep.cancel .t { text-decoration: line-through; color: var(--muted); }
   .dep.cancel .late { text-decoration: none; }
   .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
   .sel { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
-  .dep .arr { display: block; color: var(--muted); font-size: 12px; }
-  .chk input:disabled + span, .chk:has(input:disabled) { opacity: .45; }
   .station-select { background: var(--bg); color: var(--text); border: 1px solid var(--line);
-    border-radius: 4px; padding: 7px 10px; font: inherit; font-size: 15px; min-width: 190px; }
-  .station-select:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
-  @media (pointer: coarse) { .station-select { font-size: 18px; padding: 12px 14px; } }
+    border-radius: 4px; padding: 7px 10px; font: inherit; font-size: 15px; width: 210px; text-overflow: ellipsis; }
   .chk { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
-  #updated { color: var(--muted); font-size: 13px; }
-  #refreshBtn { background: var(--panel); color: var(--text); border: 1px solid var(--line);
-    border-radius: 4px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-  #refreshBtn:hover { border-color: var(--amber); }
-  .err { color: var(--red); padding: 8px 0; font-size: 14px; }
+  .chk:has(input:disabled) { opacity: .45; }
+  .opts { display: flex; gap: 8px 16px; flex-wrap: wrap; flex-basis: 100%; }
 
   /* Radar */
-  #radarwrap { flex: 1; padding-bottom: 12px; }
-  #map { flex: 1; min-height: 260px; border-radius: 4px; background: #222; }
-  .controls { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 14px; }
-  .controls button {
-    background: var(--bg); color: var(--text); border: 1px solid var(--line);
-    border-radius: 4px; padding: 6px 14px; font: inherit; cursor: pointer;
-  }
-  .controls button:hover { border-color: var(--amber); }
+  #map { flex: 1; min-height: 0; border-radius: 4px; background: #222; }
+  .controls { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 14px; }
   #frameTime { color: var(--muted); font-variant-numeric: tabular-nums; }
   .leaflet-container { font-family: inherit; }
 
   /* Touch-Geräte (Tablet): größere Bedienelemente */
   @media (pointer: coarse) {
-    .search input { font-size: 16px; padding: 11px 12px; width: 250px; }
+    .station-select { font-size: 18px; padding: 11px 12px; }
+    .search input { font-size: 16px; padding: 10px 12px; width: 220px; }
     .results button { padding: 13px 12px; font-size: 16px; }
-    .controls button, #refreshBtn, #fsBtn { padding: 11px 16px; font-size: 15px; }
+    .btn { padding: 11px 16px; font-size: 15px; }
+    .chip { padding: 10px 14px; font-size: 15px; }
     .chk { font-size: 15px; }
     .chk input { width: 22px; height: 22px; }
-    .dep { font-size: 16px; }
-  }
-  #fsBtn { background: var(--panel); color: var(--text); border: 1px solid var(--line);
-    border-radius: 4px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-  #fsBtn:hover { border-color: var(--amber); }
-  @media (max-width: 900px) {
-    body { height: auto; display: block; }
-    main { grid-template-columns: 1fr; }
-    #map { min-height: 340px; }
   }
 </style>
 </head>
 <body>
 <header>
-  <h1 id="placeTitle">Wetter &amp; Bahn</h1>
-  <div id="updated"></div>
-  <button id="refreshBtn" type="button">Jetzt aktualisieren</button>
-  <button id="fsBtn" type="button">Vollbild</button>
-  <div id="date"></div>
-  <div id="clock"></div>
+  <div class="clockbox"><div id="clock"></div><div id="date"></div></div>
+  <div id="now"></div>
+  <div id="warn"></div>
+  <div class="actions">
+    <div id="updated"></div>
+    <button id="refreshBtn" class="btn" type="button">Aktualisieren</button>
+    <button id="fsBtn" class="btn" type="button">Vollbild</button>
+  </div>
 </header>
+<div id="warnBox"></div>
 
 <main>
-  <div class="col">
-    <section id="weather">
-      <div class="head">
-        <h2>Wetter</h2><div class="spacer"></div>
-        <div class="search">
-          <input id="placeInput" type="search" placeholder="Ort suchen …" autocomplete="off" aria-label="Ort suchen">
-          <div class="results" id="placeResults"></div>
-        </div>
-      </div>
-      <div id="now"></div>
-      <div class="facts" id="facts"></div>
-      <div class="strip" id="strip"></div>
-      <div class="days" id="days"></div>
-      <div class="err" id="weatherErr"></div>
-    </section>
-
-    <section id="trains">
-      <div class="head">
-        <h2 id="stationTitle">Abfahrten</h2><div class="spacer"></div>
+  <section id="trains">
+    <div class="head">
+      <h2 id="stationTitle">Abfahrten</h2><div class="spacer"></div>
+      <label class="sel">Von <select id="stationSelect" class="station-select" aria-label="Abfahrtsbahnhof"></select></label>
+      <label class="sel">Nach <select id="targetSelect" class="station-select" aria-label="Zielbahnhof"></select></label>
+      <div class="opts">
         <label class="chk"><input type="checkbox" id="onlyTrains" checked> Nur Züge</label>
         <label class="chk"><input type="checkbox" id="routeOnly" checked> Nur Züge mit Halt in Mering</label>
-        <label class="sel">Von <select id="stationSelect" class="station-select" aria-label="Abfahrtsbahnhof"></select></label>
-        <label class="sel">Nach <select id="targetSelect" class="station-select" aria-label="Zielbahnhof"></select></label>
       </div>
-      <div id="board"></div>
-      <div class="note" id="trainNote"></div>
-    </section>
-  </div>
+    </div>
+    <div id="board"></div>
+    <div class="note" id="trainNote"></div>
+  </section>
 
-  <div class="col">
-    <section id="radarwrap">
-      <div class="head"><h2>Wetterradar</h2></div>
-      <div id="map"></div>
-      <div class="controls">
-        <button id="playBtn" type="button">Pause</button>
-        <span id="frameTime"></span>
+  <section id="radarwrap">
+    <div class="head"><h2>Wetterradar</h2></div>
+    <div id="map"></div>
+    <div class="controls">
+      <button id="playBtn" class="btn" type="button">Pause</button>
+      <span id="frameTime"></span>
+    </div>
+  </section>
+
+  <section id="weather">
+    <div class="head">
+      <h2 id="placeTitle">Vorhersage</h2><div class="spacer"></div>
+      <div class="search">
+        <input id="placeInput" type="search" placeholder="Ort ändern …" autocomplete="off" aria-label="Ort suchen">
+        <div class="results" id="placeResults"></div>
       </div>
-    </section>
-  </div>
+    </div>
+    <div class="facts" id="facts"></div>
+    <div class="strip" id="strip"></div>
+    <div class="days" id="days"></div>
+    <div class="err" id="weatherErr"></div>
+  </section>
 </main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -210,6 +239,9 @@ const TRANSITOUS = "https://api.transitous.org/api/v1";
 const TRANSPORT_REST = "https://v6.db.transport.rest";   // Rückfall
 const RADAR_ZOOM = 9;                                     // Radar-Zoom (6 = Region, 9 = nah am Ort)
 const REFRESH_MIN = 5;                                    // Aktualisierung in Minuten
+const TRAINS_PORTRAIT = 5;                                // Anzahl Züge im Hochformat
+const TRAINS_LANDSCAPE = 15;                              // Anzahl Züge im Querformat
+const WARN_API = "https://api.brightsky.dev/alerts";      // DWD-Warnungen (über Bright Sky)
 
 const STATIONS = [
   { name: "Mering",                      queries: ["Mering", "Mering Bahnhof"],                          re: /mering/, at: /^mering(bf|bahnhof)?$/ },
@@ -280,7 +312,7 @@ setupSearch($("placeInput"), $("placeResults"), async q => {
   }));
 }, it => {
   S.place = { name: it.label, lat: it.lat, lon: it.lon }; save();
-  loadWeather(); moveMap();
+  loadWeather(); loadWarnings(); moveMap();
 });
 
 async function searchTransitous(q) {
@@ -328,12 +360,6 @@ tsel.addEventListener("change", () => {
   S.target = tsel.value; $("routeOnly").disabled = !!S.target; save();
   renderTrains();
 });
-sel.value = S.station.name;
-sel.addEventListener("change", () => {
-  S.station = { name: sel.value }; save();
-  $("board").innerHTML = '<div class="note">Lade Abfahrten …</div>';
-  loadTrains();
-});
 
 // ---------- Wetter ----------
 const WMO = {
@@ -353,7 +379,7 @@ const wmo = c => WMO[c] || ["❔", "Unbekannt"];
 const compass = d => ["N","NO","O","SO","S","SW","W","NW"][Math.round(d / 45) % 8];
 
 async function loadWeather() {
-  $("placeTitle").textContent = S.place.name;
+  $("placeTitle").textContent = "Vorhersage " + S.place.name;
   $("weatherErr").textContent = "";
   const url = "https://api.open-meteo.com/v1/forecast?latitude=" + S.place.lat + "&longitude=" + S.place.lon +
     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl" +
@@ -363,11 +389,14 @@ async function loadWeather() {
   try {
     const j = await (await fetch(url)).json();
     const c = j.current, [ico, txt] = wmo(c.weather_code);
+    const today = j.daily;
     $("now").innerHTML =
       '<div class="icon">' + ico + '</div>' +
-      '<div><div class="temp">' + Math.round(c.temperature_2m) + '°</div></div>' +
-      '<div><div class="desc">' + esc(txt) + '</div>' +
-      '<div class="feels">Gefühlt ' + Math.round(c.apparent_temperature) + '°</div></div>';
+      '<div class="temp">' + Math.round(c.temperature_2m) + '°</div>' +
+      '<div><div class="desc">' + esc(S.place.name) + ' · ' + esc(txt) + '</div>' +
+      '<div class="sub">Gefühlt ' + Math.round(c.apparent_temperature) + '° · heute ' +
+      Math.round(today.temperature_2m_min[0]) + '° bis ' + Math.round(today.temperature_2m_max[0]) + '° · Wind ' +
+      Math.round(c.wind_speed_10m) + ' km/h</div></div>';
     $("facts").innerHTML = [
       [Math.round(c.wind_speed_10m) + " km/h " + compass(c.wind_direction_10m), "Wind (Böen " + Math.round(c.wind_gusts_10m) + ")"],
       [c.relative_humidity_2m + " %", "Luftfeuchte"],
@@ -397,7 +426,55 @@ async function loadWeather() {
     }).join("");
   } catch (e) {
     $("weatherErr").textContent = "Wetterdaten konnten nicht geladen werden. Läuft die Internetverbindung?";
+    $("now").innerHTML = '<div class="sub">Wetter nicht erreichbar</div>';
   }
+}
+
+// ---------- Wetterwarnungen (DWD, nur Deutschland) ----------
+const SEV = { minor: 1, moderate: 2, severe: 3, extreme: 4 };
+const fmtWhen = t => new Date(t).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+let warnings = [], openWarn = null;
+
+async function loadWarnings() {
+  try {
+    const r = await fetch(WARN_API + "?lat=" + S.place.lat + "&lon=" + S.place.lon);
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    warnings = (j.alerts || [])
+      .filter(a => !a.expires || new Date(a.expires) > new Date())
+      .sort((a, b) => (SEV[b.severity] || 0) - (SEV[a.severity] || 0));
+    renderWarnings();
+  } catch (e) {
+    warnings = [];
+    $("warn").innerHTML = '<span class="chip none">Warnungen nicht abrufbar</span>';
+    $("warnBox").innerHTML = "";
+  }
+}
+function renderWarnings() {
+  if (!warnings.length) {
+    $("warn").innerHTML = '<span class="chip none">✓ Keine Wetterwarnungen</span>';
+    $("warnBox").innerHTML = ""; openWarn = null;
+    return;
+  }
+  $("warn").innerHTML = warnings.map((a, i) => {
+    const title = a.event_de || a.headline_de || "Warnung";
+    const until = a.expires ? '<small>bis ' + fmtWhen(a.expires) + '</small>' : "";
+    return '<button type="button" class="chip sev-' + esc(a.severity || "minor") + '" data-i="' + i + '">⚠ <span>' +
+           esc(title.charAt(0) + title.slice(1).toLowerCase()) + '</span>' + until + '</button>';
+  }).join("");
+  $("warn").querySelectorAll("button").forEach(b => b.onclick = () => {
+    const i = +b.dataset.i; openWarn = openWarn === i ? null : i; showWarnDetail();
+  });
+  if (openWarn != null && openWarn >= warnings.length) openWarn = null;
+  showWarnDetail();
+}
+function showWarnDetail() {
+  const a = warnings[openWarn];
+  $("warnBox").innerHTML = a ? '<div id="warnDetail"><h3>' + esc(a.headline_de || a.event_de) + '</h3>' +
+    '<div class="when">' + (a.onset ? fmtWhen(a.onset) : "") + (a.expires ? ' bis ' + fmtWhen(a.expires) : "") + ' · Quelle: DWD</div>' +
+    (a.description_de ? '<p>' + esc(a.description_de) + '</p>' : "") +
+    (a.instruction_de ? '<p class="when">' + esc(a.instruction_de) + '</p>' : "") + '</div>' : "";
+  if (map) setTimeout(() => map.invalidateSize(), 50);
 }
 
 // ---------- Züge ----------
@@ -458,6 +535,7 @@ async function ensureStation() {
 }
 
 let lastDeps = [], lastSource = "", renderSeq = 0;
+const portrait = matchMedia("(orientation: portrait)");
 
 // ----- Filter: Ziel bzw. Halt in Mering -----
 // Per Halteliste jeder Fahrt wird geprüft, ob der Zug nach dem gewählten Bahnhof am Ziel hält.
@@ -539,7 +617,7 @@ async function renderTrains() {
   } else {
     list.forEach(d => { d.arrAt = null; });
   }
-  list = list.slice(0, 15);
+  list = list.slice(0, portrait.matches ? TRAINS_PORTRAIT : TRAINS_LANDSCAPE);
   const src = "Stand " + fmtTime(new Date()) + " · Quelle: " + lastSource;
   if (!list.length) {
     $("board").innerHTML = '<div class="note">' + (S.target
@@ -660,10 +738,14 @@ keepAwake();
 
 // ---------- Start ----------
 function refreshAll() {
-  loadWeather(); loadTrains(); loadRadar();
+  loadWeather(); loadWarnings(); loadTrains(); loadRadar();
   $("updated").textContent = "Stand " + fmtTime(new Date()) + " · alle " + REFRESH_MIN + " Min.";
 }
 initMap(); animate();
+// Beim Drehen des Tablets: Karte neu vermessen, Zugliste neu kürzen
+const onTurn = () => { setTimeout(() => map.invalidateSize(), 200); if (lastDeps.length) renderTrains(); };
+if (portrait.addEventListener) portrait.addEventListener("change", onTurn); else portrait.addListener(onTurn);
+addEventListener("resize", () => map.invalidateSize());
 $("refreshBtn").onclick = refreshAll;
 refreshAll();
 setInterval(refreshAll, REFRESH_MIN * 60 * 1000);   // alles alle 5 Minuten
