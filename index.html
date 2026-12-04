@@ -159,6 +159,10 @@
     border-radius: 4px; padding: 7px 10px; font: inherit; font-size: 15px; width: 210px; text-overflow: ellipsis; }
   .chk { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
   .chk:has(input:disabled) { opacity: .45; }
+  @media (orientation: landscape) { #trains .station-select { width: 172px; } #trains .head { column-gap: 10px; } }
+  .swap { font-size: 20px; line-height: 1; padding: 6px 12px; }
+  .swap:disabled { opacity: .35; cursor: default; }
+  .swap:disabled:hover { border-color: var(--line); }
   .opts { display: flex; gap: 8px 16px; flex-wrap: wrap; flex-basis: 100%; }
 
   /* Radar */
@@ -197,6 +201,7 @@
     <div class="head">
       <h2 id="stationTitle">Abfahrten</h2><div class="spacer"></div>
       <label class="sel">Von <select id="stationSelect" class="station-select" aria-label="Abfahrtsbahnhof"></select></label>
+      <button id="swapBtn" class="btn swap" type="button" title="Richtung tauschen" aria-label="Richtung tauschen">⇄</button>
       <label class="sel">Nach <select id="targetSelect" class="station-select" aria-label="Zielbahnhof"></select></label>
       <div class="opts">
         <label class="chk"><input type="checkbox" id="onlyTrains" checked> Nur Züge</label>
@@ -349,6 +354,7 @@ function fillTargets() {
   if (!STATIONS.some(st => st.name === S.target && st.name !== S.station.name)) S.target = "";
   tsel.value = S.target || "";
   $("routeOnly").disabled = !!S.target;      // mit gewähltem Ziel ersetzt es den Mering-Filter
+  $("swapBtn").disabled = !S.target;         // Tauschen geht nur mit gewähltem Ziel
 }
 fillTargets();
 sel.addEventListener("change", () => {
@@ -357,8 +363,19 @@ sel.addEventListener("change", () => {
   loadTrains();
 });
 tsel.addEventListener("change", () => {
-  S.target = tsel.value; $("routeOnly").disabled = !!S.target; save();
+  S.target = tsel.value; $("routeOnly").disabled = !!S.target; $("swapBtn").disabled = !S.target; save();
   renderTrains();
+});
+
+// Fahrtrichtung umdrehen: Von und Nach tauschen
+$("swapBtn").addEventListener("click", () => {
+  if (!S.target) return;
+  const from = S.station.name;
+  S.station = { name: S.target }; sel.value = S.target;
+  S.target = from;
+  fillTargets(); save();
+  $("board").innerHTML = '<div class="note">Lade Abfahrten …</div>';
+  loadTrains();
 });
 
 // ---------- Wetter ----------
