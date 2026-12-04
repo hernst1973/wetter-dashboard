@@ -57,9 +57,13 @@
   .chip.none { background: none; color: var(--muted); font-weight: 400; cursor: default; padding-left: 0; }
   .actions { display: flex; align-items: center; gap: 10px; }
   #updated { color: var(--muted); font-size: 13px; }
+  .mini-select { background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 4px; padding: 5px 6px; font: inherit; font-size: 13px; }
+  @media (pointer: coarse) { .mini-select { font-size: 15px; padding: 10px 8px; } }
   .btn { background: var(--panel); color: var(--text); border: 1px solid var(--line);
     border-radius: 4px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
   .btn:hover { border-color: var(--amber); }
+  a.btn { text-decoration: none; display: inline-block; }
   #warnDetail { max-height: 28vh; overflow: auto; margin: 0 20px; padding: 12px 16px; border-radius: 0 0 6px 6px;
     background: var(--panel); border: 1px solid var(--line); border-top: 0; font-size: 14px; }
   #warnDetail h3 { margin: 0 0 4px; font-size: 15px; }
@@ -86,7 +90,14 @@
   @media (orientation: portrait) {
     main { grid-template-columns: 1fr; grid-template-rows: minmax(300px, 1fr) auto auto;
            grid-template-areas: "radar" "trains" "weather"; }
-    #warn { flex-basis: 100%; order: 5; }
+    header { column-gap: 12px; }
+    #warn { flex: 1 1 300px; order: 5; gap: 6px; }
+    .actions { gap: 8px; }
+    .actions { order: 6; }
+    /* Vorhersage kompakter: Stunden und Tage nebeneinander, damit das Radar mehr Platz hat */
+    #weather { display: grid; grid-template-columns: 6fr 5fr; column-gap: 14px; }
+    #weather .head, #weather .facts, #weather .err { grid-column: 1 / -1; }
+    #weather .days { margin-top: 0; padding-top: 10px; padding-left: 14px; border-left: 1px solid var(--line); }
     #updated { display: none; }
     #board { flex: none; }           /* Zugliste so hoch wie die 5 Züge, Rest bekommt das Radar */
     #map { min-height: 180px; }
@@ -165,11 +176,59 @@
   .swap:disabled:hover { border-color: var(--line); }
   .opts { display: flex; gap: 8px 16px; flex-wrap: wrap; flex-basis: 100%; }
 
+  /* Verbindungssuche */
+  .trip-btn { margin-left: auto; }
+  .overlay { position: fixed; inset: 0; z-index: 3000; background: rgba(5,8,12,.72); display: flex;
+    justify-content: center; align-items: flex-start; padding: 3vh 2vw; }
+  .overlay[hidden] { display: none; }
+  .tp-box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; width: min(900px, 100%);
+    max-height: 94vh; display: flex; flex-direction: column; padding: 16px 18px; }
+  .tp-form { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: end; margin-bottom: 12px; }
+  .tp-field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 13px; }
+  #tripPanel .tp-field input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px;
+    padding: 10px 12px; font: inherit; font-size: 16px; width: 100%; }
+  .tp-when { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn.primary { background: var(--amber); color: #1b1b1b; border-color: var(--amber); font-weight: 600; margin-left: auto; min-width: 120px; }
+  .results.down { top: 100%; bottom: auto; margin-top: 4px; margin-bottom: 0; left: 0; right: auto; }
+  #tpList { overflow: auto; flex: 1; min-height: 0; }
+  .it { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; background: var(--bg); }
+  .it:hover { border-color: #3a4554; }
+  .it-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .it-time { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .it-meta { color: var(--muted); font-size: 14px; }
+  .it-top .late, .leg .late { color: var(--red); font-size: 14px; }
+  .it-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; color: var(--muted); font-size: 13px; }
+  .chipm { border-radius: 3px; padding: 2px 7px; font-size: 13px; font-weight: 600; color: #111; background: var(--amber); }
+  .m-BUS, .m-COACH { background: #b48cff; } .m-TRAM { background: #ff7a6b; } .m-SUBWAY { background: var(--blue); }
+  .m-SUBURBAN { background: var(--green); } .m-LONG_DISTANCE, .m-HIGHSPEED_RAIL, .m-NIGHT_RAIL { background: #f0f2f5; }
+  .it.cancel { opacity: .6; } .it.cancel .it-time { text-decoration: line-through; }
+  .legs { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; display: none; }
+  .it.open .legs { display: block; }
+  .leg { display: grid; grid-template-columns: 58px 1fr auto; gap: 4px 10px; padding: 5px 0; font-size: 15px; }
+  .leg .tm { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .leg .gl { color: var(--amber); font-weight: 600; }
+  .leg .ride { grid-column: 2 / -1; color: var(--muted); font-size: 13px; display: flex; gap: 8px; align-items: center; }
+  .leg.walk { color: var(--muted); font-size: 13px; grid-template-columns: 58px 1fr; }
+  .tp-more { display: flex; justify-content: space-between; margin-top: 8px; }
+  @media (orientation: portrait) { .tp-form { grid-template-columns: 1fr; } #tpSwap { justify-self: start; } }
+
   /* Radar */
   #map { flex: 1; min-height: 0; border-radius: 4px; background: #222; }
   .controls { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 14px; }
-  #frameTime { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .leaflet-container { font-family: inherit; }
+  #frameTime { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 128px; text-align: right; }
+  #frameTime.fc { color: var(--blue); }
+  #timeSlider { flex: 1; min-width: 0; accent-color: var(--amber); height: 28px; }
+  .wolken-legende { color: var(--muted); font-size: 12px; }
+  .cw-wrap { background: none; border: 0; }
+  .cw { transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+    background: rgba(17,21,27,.78); border: 1px solid rgba(255,255,255,.14); border-radius: 12px;
+    padding: 1px 7px 1px 4px; color: #fff; font-size: 13px; line-height: 20px; pointer-events: none; }
+  .cw .i { font-size: 15px; }
+  .cw b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cw small { color: #c9d1db; font-size: 11px; margin-left: 2px; }
+  .cw.r1 { font-size: 14px; } .cw.r1 b { font-size: 15px; }
+  .leaflet-container { font-family: inherit; background: #1b1f25; }
+  .basemap { filter: invert(1) hue-rotate(180deg) brightness(.8) contrast(.85) saturate(.35); }
 
   /* Touch-Geräte (Tablet): größere Bedienelemente */
   @media (pointer: coarse) {
@@ -190,6 +249,8 @@
   <div id="warn"></div>
   <div class="actions">
     <div id="updated"></div>
+    <label class="sel" title="Automatische Aktualisierung">alle
+      <select id="refreshSel" class="mini-select" aria-label="Aktualisierung in Minuten"></select> Min.</label>
     <button id="refreshBtn" class="btn" type="button">Aktualisieren</button>
     <button id="fsBtn" class="btn" type="button">Vollbild</button>
   </div>
@@ -206,6 +267,7 @@
       <div class="opts">
         <label class="chk"><input type="checkbox" id="onlyTrains" checked> Nur Züge</label>
         <label class="chk"><input type="checkbox" id="routeOnly" checked> Nur Züge mit Halt in Mering</label>
+        <button id="tripBtn" class="btn trip-btn" type="button">Verbindung suchen …</button>
       </div>
     </div>
     <div id="board"></div>
@@ -213,10 +275,13 @@
   </section>
 
   <section id="radarwrap">
-    <div class="head"><h2>Wetterradar</h2></div>
+    <div class="head"><h2>Wetterradar</h2><div class="spacer"></div>
+      <label class="chk"><input type="checkbox" id="tempToggle" checked> Temperaturen</label>
+      <a id="woLink" class="btn" target="_blank" rel="noopener">WetterOnline-Radar ↗</a></div>
     <div id="map"></div>
     <div class="controls">
       <button id="playBtn" class="btn" type="button">Pause</button>
+      <input type="range" id="timeSlider" min="0" max="0" value="0" aria-label="Zeitpunkt des Radarbilds">
       <span id="frameTime"></span>
     </div>
   </section>
@@ -236,14 +301,72 @@
   </section>
 </main>
 
+<div id="tripPanel" class="overlay" hidden>
+  <div class="tp-box" role="dialog" aria-label="Verbindung suchen">
+    <div class="head"><h2>Verbindung suchen · alle Verkehrsmittel</h2><div class="spacer"></div>
+      <button id="tpClose" class="btn" type="button">✕ Schließen</button></div>
+    <div class="tp-form">
+      <div class="tp-field search"><span>Von</span>
+        <input id="tpFrom" type="search" placeholder="Bahnhof, Haltestelle oder Adresse" autocomplete="off">
+        <div class="results down" id="tpFromRes"></div></div>
+      <button id="tpSwap" class="btn swap" type="button" title="Richtung tauschen" aria-label="Richtung tauschen">⇄</button>
+      <div class="tp-field search"><span>Nach</span>
+        <input id="tpTo" type="search" placeholder="Bahnhof, Haltestelle oder Adresse" autocomplete="off">
+        <div class="results down" id="tpToRes"></div></div>
+      <div class="tp-when">
+        <select id="tpArr" class="mini-select" aria-label="Abfahrt oder Ankunft"><option value="0">Abfahrt</option><option value="1">Ankunft</option></select>
+        <input id="tpTime" type="datetime-local" class="mini-select" aria-label="Zeitpunkt">
+        <button id="tpNow" class="btn" type="button">Jetzt</button>
+        <button id="tpGo" class="btn primary" type="button">Suchen</button>
+      </div>
+    </div>
+    <div id="tpList"></div>
+    <div class="tp-more" id="tpMore" hidden>
+      <button id="tpEarlier" class="btn" type="button">‹ Früher</button>
+      <button id="tpLater" class="btn" type="button">Später ›</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 // ---------- Einstellungen ----------
 // Falls die Bahn-Schnittstelle einmal umzieht, nur diese Adresse ändern:
 const TRANSITOUS = "https://api.transitous.org/api/v1";
 const TRANSPORT_REST = "https://v6.db.transport.rest";   // Rückfall
-const RADAR_ZOOM = 9;                                     // Radar-Zoom (6 = Region, 9 = nah am Ort)
-const REFRESH_MIN = 5;                                    // Aktualisierung in Minuten
+const RADAR_ZOOM = 9;                                     // Radar-Zoom (7 = Süddeutschland, 9 = nah am Ort)
+const RADAR_WMS = "https://maps.dwd.de/geoserver/dwd/wms";  // Niederschlagsradar des DWD
+const RADAR_LAYER = "dwd:Niederschlagsradar";             // gemessen + Vorhersage (ca. 2 h)
+const RADAR_PAST_MIN = 90;                                // so weit zurück zeigt das Radar
+const RADAR_FUTURE_MIN = 120;                             // so weit in die Zukunft
+const RADAR_STEP_MIN = 10;                                // Abstand der Bilder in Minuten
+// Städte für Temperaturen auf der Karte. Stufe 1 = ab weit herausgezoomt sichtbar,
+// 2 = ab Zoomstufe 7, 3 = ab Zoomstufe 9 (Orte rund um Augsburg/München).
+const CITIES = [
+  ["Berlin",52.520,13.405,1],["Hamburg",53.551,9.993,1],["München",48.137,11.575,1],["Köln",50.938,6.960,1],
+  ["Frankfurt",50.110,8.682,1],["Stuttgart",48.776,9.183,1],["Düsseldorf",51.227,6.773,1],["Leipzig",51.340,12.375,1],
+  ["Dresden",51.050,13.738,1],["Hannover",52.376,9.732,1],["Nürnberg",49.452,11.077,1],["Bremen",53.079,8.802,1],
+  ["Rostock",54.092,12.099,1],["Kiel",54.323,10.123,1],["Freiburg",47.999,7.842,1],["Erfurt",50.978,11.029,1],
+  ["Magdeburg",52.120,11.628,1],["Saarbrücken",49.240,6.997,1],["Münster",51.961,7.626,1],["Kassel",51.312,9.479,1],
+  ["Regensburg",49.013,12.101,1],["Wien",48.208,16.373,1],["Zürich",47.377,8.541,1],["Prag",50.075,14.437,1],
+  ["Salzburg",47.809,13.055,1],["Innsbruck",47.269,11.404,1],["Straßburg",48.573,7.752,1],
+  ["Augsburg",48.371,10.898,2],["Ulm",48.401,9.987,2],["Ingolstadt",48.766,11.425,2],["Würzburg",49.792,9.953,2],
+  ["Kempten",47.726,10.314,2],["Rosenheim",47.856,12.122,2],["Landshut",48.537,12.152,2],["Passau",48.575,13.461,2],
+  ["Bamberg",49.898,10.902,2],["Bayreuth",49.945,11.578,2],["Garmisch-P.",47.492,11.096,2],["Memmingen",47.984,10.181,2],
+  ["Konstanz",47.660,9.175,2],["Karlsruhe",49.007,8.404,2],["Mannheim",49.488,8.466,2],["Heilbronn",49.142,9.219,2],
+  ["Kaufbeuren",47.880,10.622,2],["Donauwörth",48.718,10.777,2],["Weilheim",47.840,11.142,2],["Lindau",47.546,9.684,2],
+  ["Aalen",48.837,10.093,2],["Nördlingen",48.851,10.488,2],["Freising",48.403,11.749,2],["Bad Tölz",47.761,11.557,2],
+  ["Füssen",47.570,10.700,2],["Neuburg",48.733,11.183,2],
+  ["Mering",48.266,10.984,3],["Friedberg",48.356,10.984,3],["Königsbrunn",48.268,10.889,3],["Bobingen",48.271,10.835,3],
+  ["Schwabmünchen",48.179,10.756,3],["Landsberg",48.048,10.883,3],["Fürstenfeldbruck",48.178,11.255,3],["Dachau",48.260,11.434,3],
+  ["Aichach",48.457,11.134,3],["Gersthofen",48.424,10.873,3],["Germering",48.133,11.373,3],["Starnberg",47.998,11.341,3],
+  ["Pfaffenhofen",48.530,11.506,3],["Schrobenhausen",48.561,11.261,3],["Wertingen",48.561,10.681,3],["Zusmarshausen",48.400,10.600,3],
+  ["Buchloe",48.033,10.723,3],["Mindelheim",48.046,10.491,3],["Erding",48.306,11.907,3],["Ebersberg",48.077,11.971,3],
+  ["Wolfratshausen",47.913,11.420,3],["Dießen",47.953,11.101,3],["Mammendorf",48.209,11.163,3],["Kissing",48.304,10.973,3]
+];
+const CLOUD_GRID = { cols: 13, rows: 11 };                // Wolken-Raster über den sichtbaren Kartenausschnitt
+const REFRESH_MIN = 5;                                    // Standard-Aktualisierung in Minuten
+const REFRESH_CHOICES = [1, 2, 5, 10, 15, 30];            // wählbar im Dashboard
 const TRAINS_PORTRAIT = 5;                                // Anzahl Züge im Hochformat
 const TRAINS_LANDSCAPE = 15;                              // Anzahl Züge im Querformat
 const WARN_API = "https://api.brightsky.dev/alerts";      // DWD-Warnungen (über Bright Sky)
@@ -378,6 +501,128 @@ $("swapBtn").addEventListener("click", () => {
   loadTrains();
 });
 
+// ---------- Verbindungssuche (Transitous, alle Verkehrsmittel, mit Umstiegen) ----------
+const TP = { from: null, to: null, prev: null, next: null };
+const MODE_DE = { WALK: "Fußweg", BUS: "Bus", TRAM: "Tram", SUBWAY: "U-Bahn", SUBURBAN: "S-Bahn", REGIONAL_RAIL: "Zug",
+  REGIONAL_FAST_RAIL: "Zug", RAIL: "Zug", LONG_DISTANCE: "Fernzug", HIGHSPEED_RAIL: "ICE", NIGHT_RAIL: "Nachtzug",
+  COACH: "Fernbus", FERRY: "Fähre", ODM: "Rufbus" };
+const lineName = l => String(l.routeShortName || l.displayName || MODE_DE[l.mode] || l.mode || "").replace(/\s*\(\d+\)$/, "");
+const minDiff = (a, b) => Math.round((new Date(a) - new Date(b)) / 60000);
+const durTxt = s => { const m = Math.round(s / 60); return m < 60 ? m + " Min." : Math.floor(m / 60) + " Std. " + (m % 60) + " Min."; };
+function localInput(d) { const z = new Date(d - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 16); }
+
+async function geocodeAll(q) {
+  const r = await fetch(TRANSITOUS + "/geocode?text=" + encodeURIComponent(q));
+  if (!r.ok) throw new Error(r.status);
+  const typ = { STOP: "Haltestelle", ADDRESS: "Adresse", PLACE: "Ort" };
+  return (await r.json()).slice(0, 8).map(x => {
+    const areas = (x.areas || []).map(a => a.name).filter(n => n && n !== x.name);
+    return { label: x.name, sub: [typ[x.type] || "", areas[areas.length - 1] || ""].filter(Boolean).join(" · "),
+             place: x.type === "STOP" ? x.id : x.lat + "," + x.lon };
+  });
+}
+setupSearch($("tpFrom"), $("tpFromRes"), geocodeAll, it => { TP.from = { name: it.label, place: it.place }; $("tpFrom").value = it.label; });
+setupSearch($("tpTo"), $("tpToRes"), geocodeAll, it => { TP.to = { name: it.label, place: it.place }; $("tpTo").value = it.label; });
+// Tippt man nur Text ein (ohne Vorschlag zu wählen), wird beim Suchen die beste Haltestelle genommen
+$("tpFrom").addEventListener("input", () => { TP.from = null; });
+$("tpTo").addEventListener("input", () => { TP.to = null; });
+async function resolve(which) {
+  if (TP[which]) return TP[which];
+  const txt = $(which === "from" ? "tpFrom" : "tpTo").value.trim();
+  if (!txt) throw new Error(which === "from" ? "Bitte einen Startpunkt eingeben." : "Bitte ein Ziel eingeben.");
+  const res = await geocodeAll(txt);
+  if (!res.length) throw new Error("„" + txt + "“ nicht gefunden.");
+  const best = res.find(x => x.sub.startsWith("Haltestelle")) || res[0];
+  return (TP[which] = { name: best.label, place: best.place });
+}
+
+function openTrip() {
+  // Vorbelegt mit der Auswahl aus der Abfahrtstafel
+  if (!$("tpFrom").value) {
+    $("tpFrom").value = S.station.name;
+    TP.from = S.station.provider === "transitous" && S.station.id ? { name: S.station.name, place: S.station.id } : null;
+  }
+  if (!$("tpTo").value && S.target) { $("tpTo").value = S.target; TP.to = null; }
+  if (!$("tpTime").value) $("tpTime").value = localInput(new Date());
+  $("tripPanel").hidden = false;
+  if ($("tpTo").value) searchTrips(); else $("tpTo").focus();
+}
+$("tripBtn").onclick = openTrip;
+$("tpClose").onclick = () => { $("tripPanel").hidden = true; };
+$("tripPanel").addEventListener("click", e => { if (e.target.id === "tripPanel") $("tripPanel").hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("tripPanel").hidden = true; });
+$("tpNow").onclick = () => { $("tpTime").value = localInput(new Date()); $("tpArr").value = "0"; searchTrips(); };
+$("tpGo").onclick = () => searchTrips();
+$("tpSwap").onclick = () => {
+  [TP.from, TP.to] = [TP.to, TP.from];
+  const a = $("tpFrom").value; $("tpFrom").value = $("tpTo").value; $("tpTo").value = a;
+  if ($("tpFrom").value && $("tpTo").value) searchTrips();
+};
+$("tpEarlier").onclick = () => TP.prev && searchTrips(TP.prev);
+$("tpLater").onclick = () => TP.next && searchTrips(TP.next);
+[$("tpFrom"), $("tpTo")].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") searchTrips(); }));
+
+async function searchTrips(cursor) {
+  const list = $("tpList");
+  list.innerHTML = '<div class="note">Suche Verbindungen …</div>';
+  try {
+    const from = await resolve("from"), to = await resolve("to");
+    const t = $("tpTime").value ? new Date($("tpTime").value) : new Date();
+    let url = TRANSITOUS + "/plan?fromPlace=" + encodeURIComponent(from.place) + "&toPlace=" + encodeURIComponent(to.place) +
+              "&time=" + encodeURIComponent(t.toISOString()) + "&arriveBy=" + ($("tpArr").value === "1");
+    if (cursor) url += "&pageCursor=" + encodeURIComponent(cursor);
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("Verbindungssuche nicht erreichbar (" + r.status + ")");
+    const j = await r.json();
+    TP.prev = j.previousPageCursor || null; TP.next = j.nextPageCursor || null;
+    $("tpMore").hidden = !(TP.prev || TP.next);
+    const its = (j.itineraries || []).slice().sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+    if (!its.length) { list.innerHTML = '<div class="note">Keine Verbindung gefunden.</div>'; return; }
+    list.innerHTML = its.map(renderIt).join("");
+    list.querySelectorAll(".it").forEach(el => el.onclick = () => el.classList.toggle("open"));
+  } catch (e) {
+    list.innerHTML = '<div class="err">' + esc(e.message || e) + '</div>';
+    $("tpMore").hidden = true;
+  }
+}
+function renderIt(it) {
+  const rides = it.legs.filter(l => l.mode !== "WALK");
+  const first = rides[0], last = rides[rides.length - 1];
+  const depDelay = first && first.realTime ? minDiff(first.startTime, first.scheduledStartTime) : 0;
+  const arrDelay = last && last.realTime ? minDiff(last.endTime, last.scheduledEndTime) : 0;
+  const cancelled = it.legs.some(l => l.cancelled);
+  const startPlan = new Date(new Date(it.startTime) - (depDelay > 0 ? depDelay * 60000 : 0));
+  const endPlan = new Date(new Date(it.endTime) - (arrDelay > 0 ? arrDelay * 60000 : 0));
+  const chips = rides.map(l => '<span class="chipm m-' + esc(l.mode) + '">' + esc(lineName(l)) + '</span>').join(" › ") ||
+                '<span class="chipm">Fußweg</span>';
+  const gl = first && first.from && (first.from.track || first.from.scheduledTrack);
+  const umst = it.transfers === 0 ? "direkt" : it.transfers + (it.transfers === 1 ? " Umstieg" : " Umstiege");
+  return '<div class="it' + (cancelled ? " cancel" : "") + '">' +
+    '<div class="it-top"><span class="it-time">' + fmtTime(startPlan) + ' – ' + fmtTime(endPlan) + '</span>' +
+    (depDelay > 0 ? '<span class="late">ab +' + depDelay + '</span>' : "") +
+    (arrDelay > 0 ? '<span class="late">an +' + arrDelay + '</span>' : "") +
+    (cancelled ? '<span class="late">Ausfall auf der Strecke</span>' : "") +
+    '<span class="it-meta">' + durTxt(it.duration) + ' · ' + umst + '</span></div>' +
+    '<div class="it-chips">' + chips + (gl ? '<span>· ab Gl. ' + esc(gl) + '</span>' : "") + '</div>' +
+    '<div class="legs">' + it.legs.map(renderLeg).join("") + '</div></div>';
+}
+function renderLeg(l) {
+  if (l.mode === "WALK") {
+    if (l.duration < 60 && l.from.name === l.to.name) return "";
+    return '<div class="leg walk"><span></span><span>🚶 ' + Math.max(1, Math.round(l.duration / 60)) + ' Min. Fußweg' +
+           (l.from.name !== l.to.name ? ' zu ' + esc(l.to.name) : ' (Umstieg)') + '</span></div>';
+  }
+  const dd = l.realTime ? minDiff(l.startTime, l.scheduledStartTime) : 0, ad = l.realTime ? minDiff(l.endTime, l.scheduledEndTime) : 0;
+  const gf = l.from.track || l.from.scheduledTrack, gt = l.to.track || l.to.scheduledTrack;
+  return '<div class="leg"><span class="tm">' + fmtTime(new Date(l.scheduledStartTime || l.startTime)) +
+      (dd > 0 ? ' <span class="late">+' + dd + '</span>' : "") + '</span><span>' + esc(l.from.name) + '</span>' +
+      '<span class="gl">' + (gf ? "Gl. " + esc(gf) : "") + '</span>' +
+    '<div class="ride"><span class="chipm m-' + esc(l.mode) + '">' + esc(lineName(l)) + '</span> Richtung ' + esc(l.headsign || l.to.name) +
+      (l.cancelled ? ' <span class="late">fällt aus</span>' : "") + '</div>' +
+    '<span class="tm">' + fmtTime(new Date(l.scheduledEndTime || l.endTime)) + (ad > 0 ? ' <span class="late">+' + ad + '</span>' : "") +
+      '</span><span>' + esc(l.to.name) + '</span><span class="gl">' + (gt ? "Gl. " + esc(gt) : "") + '</span></div>';
+}
+
 // ---------- Wetter ----------
 const WMO = {
   0: ["☀️", "Klar"], 1: ["🌤️", "Überwiegend klar"], 2: ["⛅", "Teils bewölkt"], 3: ["☁️", "Bedeckt"],
@@ -397,6 +642,7 @@ const compass = d => ["N","NO","O","SO","S","SW","W","NW"][Math.round(d / 45) % 
 
 async function loadWeather() {
   $("placeTitle").textContent = "Vorhersage " + S.place.name;
+  $("woLink").href = woUrl();
   $("weatherErr").textContent = "";
   const url = "https://api.open-meteo.com/v1/forecast?latitude=" + S.place.lat + "&longitude=" + S.place.lon +
     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl" +
@@ -445,6 +691,14 @@ async function loadWeather() {
     $("weatherErr").textContent = "Wetterdaten konnten nicht geladen werden. Läuft die Internetverbindung?";
     $("now").innerHTML = '<div class="sub">Wetter nicht erreichbar</div>';
   }
+}
+
+// Link zum WetterRadar von WetterOnline für den gewählten Ort
+function woUrl() {
+  const slug = S.place.name.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "deutschland";
+  return "https://www.wetteronline.de/wetterradar/" + slug + "?wry=" + S.place.lat.toFixed(2) + "," + S.place.lon.toFixed(2) +
+         "&wrn=" + encodeURIComponent(S.place.name);
 }
 
 // ---------- Wetterwarnungen (DWD, nur Deutschland) ----------
@@ -680,60 +934,242 @@ async function loadTrains() {
     renderTrains();
   } catch (e) {
     $("board").innerHTML = '<div class="err">Abfahrten konnten nicht geladen werden (' + esc(e.message || e) + '). ' +
-      'Nächster Versuch in ' + REFRESH_MIN + ' Minuten – oder oben auf „Jetzt aktualisieren“ klicken.</div>';
+      'Nächster Versuch in ' + refreshMin() + (refreshMin() === 1 ? ' Minute' : ' Minuten') + ' – oder oben auf „Aktualisieren“ tippen.</div>';
   }
 }
 
-// ---------- Radar ----------
-let map, marker, frames = [], layers = [], idx = 0, playing = true, animTimer;
+// ---------- Radar: Niederschlag (DWD) + Bewölkung (Open-Meteo) ----------
+// Niederschlag: gemessene Radarbilder der letzten 90 Minuten und die DWD-Vorhersage für die
+// nächsten 2 Stunden. Bewölkung: stündliche Modellwerte (ICON) auf einem Raster rund um den Ort,
+// weich gezeichnet und auf die Zeit jedes Radarbilds umgerechnet.
+let map, marker, frames = [], idx = 0, playing = true, animTimer, cloudOverlay = null, cloudData = null;
+const radarLayers = new Map();      // Zeitpunkt (ms) -> Kartenebene
 
 function initMap() {
-  map = L.map("map", { zoomControl: true }).setView([S.place.lat, S.place.lon], RADAR_ZOOM);
+  map = L.map("map", { zoomControl: true, attributionControl: true }).setView([S.place.lat, S.place.lon], RADAR_ZOOM);
+  map.createPane("clouds").style.zIndex = 250;
+  map.createPane("radar").style.zIndex = 260;
+  map.createPane("labels").style.zIndex = 450;
+  map.on("zoomend moveend", () => { drawCities(); loadCityWeather(); });
+  // OpenStreetMap-Karte (ohne Schlüssel), per Filter abgedunkelt,
+  // damit weiße Wolken und farbiger Regen gut sichtbar sind
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 12, attribution: "© OpenStreetMap"
+    maxZoom: 12, className: "basemap",
+    attribution: "© OpenStreetMap · Radar: DWD · Wolken: Open-Meteo"
   }).addTo(map);
-  marker = L.circleMarker([S.place.lat, S.place.lon], { radius: 6, color: "#ffc20e", fillColor: "#ffc20e", fillOpacity: 1 }).addTo(map);
-  $("playBtn").onclick = () => {
-    playing = !playing;
-    $("playBtn").textContent = playing ? "Pause" : "Abspielen";
-  };
+  marker = L.circleMarker([S.place.lat, S.place.lon], { radius: 6, color: "#ffc20e", fillColor: "#ffc20e", fillOpacity: 1, pane: "markerPane" }).addTo(map);
+  map.on("moveend", onMapMoved);
+  $("playBtn").onclick = () => { playing = !playing; $("playBtn").textContent = playing ? "Pause" : "Abspielen"; };
+  $("timeSlider").addEventListener("input", e => {
+    playing = false; $("playBtn").textContent = "Abspielen";
+    showFrame(+e.target.value);
+  });
 }
 function moveMap() {
   marker.setLatLng([S.place.lat, S.place.lon]);
   map.setView([S.place.lat, S.place.lon], RADAR_ZOOM);
+  cloudData = null; loadClouds().then(() => showFrame(idx));
+}
+
+// Welche Zeitpunkte hat der DWD gerade? (Fällt die Abfrage aus, wird gerechnet.)
+async function radarRange() {
+  const step = 5 * 60000, now = Date.now();
+  let start = now - RADAR_PAST_MIN * 60000, end = now + RADAR_FUTURE_MIN * 60000;
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch("https://maps.dwd.de/geoserver/dwd/Niederschlagsradar/ows?service=WMS&version=1.3.0&request=GetCapabilities", { signal: ctl.signal });
+    const xml = await r.text();
+    const m = xml.match(/<Dimension[^>]*name="time"[^>]*>([^<]+)<\/Dimension>/i);
+    if (m) {
+      const list = m[1].trim().split(",").flatMap(x => x.split("/")).filter(x => /^\d{4}-/.test(x)).map(x => Date.parse(x));
+      if (list.length) { end = Math.min(end, Math.max(...list)); start = Math.max(start, Math.min(...list)); }
+    }
+  } catch (e) { end = Math.min(end, now + 100 * 60000); }   // ohne Auskunft vorsichtig bleiben
+  const st = RADAR_STEP_MIN * 60000;
+  const anchor = Math.floor((now - 5 * 60000) / step) * step;   // letztes sicher vorhandenes Bild
+  const times = [];
+  for (let t = anchor - Math.floor(RADAR_PAST_MIN * 60000 / st) * st; t <= end; t += st) if (t >= start) times.push(t);
+  return times;
+}
+
+function radarLayer(t, fresh) {
+  return L.tileLayer.wms(RADAR_WMS, {
+    layers: RADAR_LAYER, format: "image/png", transparent: true, version: "1.3.0",
+    time: new Date(t).toISOString().replace(".000Z", "Z"), tileSize: 512, pane: "radar",
+    opacity: 0, maxZoom: 12, attribution: "", ...(fresh ? { _r: fresh } : {})
+  }).addTo(map);
 }
 async function loadRadar() {
   try {
-    const j = await (await fetch("https://api.rainviewer.com/public/weather-maps.json")).json();
-    layers.forEach(l => map.removeLayer(l));
-    layers = [];
-    frames = [...(j.radar.past || []), ...(j.radar.nowcast || [])];
-    const nowcastStart = (j.radar.past || []).length;
-    frames.forEach((f, i) => {
-      layers.push(L.tileLayer(j.host + f.path + "/256/{z}/{x}/{y}/2/1_1.png", {
-        opacity: 0, maxNativeZoom: 7, maxZoom: 12, zIndex: 10 + i
-      }).addTo(map));
-    });
-    frames.forEach((f, i) => f._fc = i >= nowcastStart);
-    idx = Math.max(0, nowcastStart - 1);
+    const times = await radarRange(), now = Date.now(), run = Math.floor(now / 300000);
+    // Alte Bilder entfernen; Vorhersagebilder werden bei jeder Aktualisierung neu geholt
+    for (const [t, l] of radarLayers) {
+      if (!times.includes(t) || t > now - 5 * 60000) { map.removeLayer(l); radarLayers.delete(t); }
+    }
+    times.forEach(t => { if (!radarLayers.has(t)) radarLayers.set(t, radarLayer(t, t > now - 5 * 60000 ? run : 0)); });
+    frames = times.map(t => ({ t, fc: t > now }));
+    $("timeSlider").max = frames.length - 1;
+    await loadClouds();
+    idx = Math.max(0, frames.findIndex(f => f.fc) - 1);
     showFrame(idx);
   } catch (e) {
     $("frameTime").textContent = "Radar nicht erreichbar";
   }
 }
+
+// ----- Bewölkung -----
+// Das Raster folgt dem sichtbaren Kartenausschnitt: Beim Verschieben oder Zoomen werden
+// neue Werte geholt, sobald der Ausschnitt nicht mehr abgedeckt ist.
+const MERC = L.Projection.SphericalMercator;
+function viewBox() {
+  const b = map.getBounds().pad(0.3);
+  return { s: Math.max(-75, b.getSouth()), n: Math.min(75, b.getNorth()), w: b.getWest(), e: b.getEast(), z: map.getZoom() };
+}
+function gridPoints(box) {
+  // Zeilen gleichmäßig in der Kartenprojektion, damit das Bild unverzerrt auf der Karte liegt
+  const g = CLOUD_GRID, yN = MERC.project(L.latLng(box.n, 0)).y, yS = MERC.project(L.latLng(box.s, 0)).y, pts = [];
+  for (let r = 0; r < g.rows; r++) {
+    const lat = MERC.unproject(L.point(0, yN + (yS - yN) * r / (g.rows - 1))).lat;
+    for (let c = 0; c < g.cols; c++) pts.push([ +lat.toFixed(3), +(box.w + (box.e - box.w) * c / (g.cols - 1)).toFixed(3) ]);
+  }
+  return pts;
+}
+function cloudsCoverView() {
+  if (!cloudData) return false;
+  const v = map.getBounds(), b = cloudData.box;
+  return v.getSouth() >= b.s && v.getNorth() <= b.n && v.getWest() >= b.w && v.getEast() <= b.e && Math.abs(map.getZoom() - b.z) <= 1;
+}
+let cloudFetchAt = 0;
+async function loadClouds() {
+  // Modell rechnet stündlich neu: im selben Ausschnitt reicht ein Abruf pro Stunde
+  if (cloudData && Date.now() - cloudData.at < 55 * 60000 && cloudsCoverView()) return;
+  try {
+    const box = viewBox(), pts = gridPoints(box);
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=" + pts.map(p => p[0]).join(",") +
+      "&longitude=" + pts.map(p => p[1]).join(",") +
+      "&hourly=cloud_cover&past_hours=3&forecast_hours=5&timeformat=unixtime&timezone=GMT";
+    cloudFetchAt = Date.now();
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status);
+    let j = await r.json(); if (!Array.isArray(j)) j = [j];
+    cloudData = { at: Date.now(), box, times: j[0].hourly.time.map(x => x * 1000), vals: j.map(x => x.hourly.cloud_cover) };
+  } catch (e) { /* alte Wolken behalten, falls vorhanden */ }
+}
+// Nach dem Verschieben/Zoomen (mit kurzer Pause, damit nicht jeder Zwischenschritt lädt)
+let cloudMoveT;
+function onMapMoved() {
+  clearTimeout(cloudMoveT);
+  if (cloudsCoverView()) return;
+  const wait = Math.max(700, 3000 - (Date.now() - cloudFetchAt));    // höchstens alle 3 s
+  cloudMoveT = setTimeout(async () => { await loadClouds(); showFrame(idx); }, wait);
+}
+const cloudCache = new Map();
+function cloudImage(t) {
+  if (!cloudData) return null;
+  const key = cloudData.at + "|" + t;
+  if (cloudCache.has(key)) return cloudCache.get(key);
+  const g = CLOUD_GRID, T = cloudData.times;
+  let k = T.findIndex((x, i) => i < T.length - 1 && t >= x && t < T[i + 1]);
+  let w = 0;
+  if (k < 0) k = t < T[0] ? 0 : T.length - 1; else w = (t - T[k]) / (T[k + 1] - T[k]);
+  const k2 = Math.min(k + 1, T.length - 1);
+  const v = cloudData.vals.map(a => (a[k] ?? 0) * (1 - w) + (a[k2] ?? 0) * w);
+  const W = 240, H = 200, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d"), img = ctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const fx = x / (W - 1) * (g.cols - 1), fy = y / (H - 1) * (g.rows - 1);
+    const c0 = Math.min(Math.floor(fx), g.cols - 2), r0 = Math.min(Math.floor(fy), g.rows - 2), dx = fx - c0, dy = fy - r0;
+    const at = (r, c) => v[r * g.cols + c];
+    const cc = at(r0, c0) * (1 - dx) * (1 - dy) + at(r0, c0 + 1) * dx * (1 - dy) + at(r0 + 1, c0) * (1 - dx) * dy + at(r0 + 1, c0 + 1) * dx * dy;
+    const a = Math.pow(Math.max(0, Math.min(1, (cc - 15) / 85)), 1.2) * 0.45;   // 15 % = fast klar, 100 % = bedeckt
+    const o = (y * W + x) * 4;
+    img.data[o] = 228; img.data[o + 1] = 233; img.data[o + 2] = 240; img.data[o + 3] = Math.round(a * 255);
+  }
+  ctx.putImageData(img, 0, 0);
+  const url = cv.toDataURL();
+  if (cloudCache.size > 60) cloudCache.clear();
+  cloudCache.set(key, url);
+  return url;
+}
+function showClouds(t) {
+  const url = cloudImage(t);
+  if (!url) { if (cloudOverlay) { map.removeLayer(cloudOverlay); cloudOverlay = null; } return; }
+  const bx = cloudData.box, b = [[bx.s, bx.w], [bx.n, bx.e]];
+  if (!cloudOverlay) cloudOverlay = L.imageOverlay(url, b, { pane: "clouds", interactive: false }).addTo(map);
+  else { cloudOverlay.setBounds(L.latLngBounds(b)); cloudOverlay.setUrl(url); }
+}
+
 function showFrame(i) {
-  layers.forEach((l, k) => l.setOpacity(k === i ? 0.7 : 0));
-  const f = frames[i];
-  if (f) $("frameTime").textContent = fmtTime(new Date(f.time * 1000)) + (f._fc ? " (Prognose)" : "");
+  const f = frames[i]; if (!f) return;
+  idx = i;
+  radarLayers.forEach((l, t) => l.setOpacity(t === f.t ? 0.85 : 0));
+  showClouds(f.t);
+  $("timeSlider").value = i;
+  const el = $("frameTime");
+  el.textContent = fmtTime(new Date(f.t)) + (f.fc ? " · Prognose" : " · gemessen");
+  el.classList.toggle("fc", f.fc);
 }
 function animate() {
   clearInterval(animTimer);
+  let hold = 0;
   animTimer = setInterval(() => {
     if (!playing || !frames.length) return;
-    idx = (idx + 1) % frames.length;
-    showFrame(idx);
-  }, 700);
+    if (idx === frames.length - 1 && hold++ < 3) return;   // am Ende kurz stehen bleiben
+    hold = 0;
+    showFrame((idx + 1) % frames.length);
+  }, 600);
 }
+
+// ---------- Temperaturen und Wettersymbole an Städten ----------
+const cityWx = new Map();            // Name -> { t, code, day, at }
+let cityLayer = null, cityFetching = false;
+const cityRank = z => z <= 6 ? 1 : z <= 8 ? 2 : 3;
+function visibleCities() {
+  const b = map.getBounds().pad(0.1), r = cityRank(map.getZoom());
+  return CITIES.filter(c => c[3] <= r && b.contains([c[1], c[2]]));
+}
+async function loadCityWeather(force) {
+  if (!S.showTemps || cityFetching) return;
+  const due = visibleCities().filter(c => { const w = cityWx.get(c[0]); return force || !w || Date.now() - w.at > 15 * 60000; });
+  if (!due.length) return;
+  cityFetching = true;
+  try {
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + due.map(c => c[1]).join(",") +
+      "&longitude=" + due.map(c => c[2]).join(",") + "&current=temperature_2m,weather_code,is_day&timezone=GMT");
+    if (!r.ok) throw new Error(r.status);
+    let j = await r.json(); if (!Array.isArray(j)) j = [j];
+    j.forEach((x, i) => x.current && cityWx.set(due[i][0], { t: x.current.temperature_2m, code: x.current.weather_code, day: x.current.is_day, at: Date.now() }));
+  } catch (e) { /* ohne Werte bleibt die Karte einfach ohne Beschriftung */ }
+  cityFetching = false;
+  drawCities();
+}
+function drawCities() {
+  if (cityLayer) { map.removeLayer(cityLayer); cityLayer = null; }
+  if (!S.showTemps) return;
+  cityLayer = L.layerGroup();
+  // Überlappungen vermeiden: größere Städte zuerst, Beschriftungen, die eine andere verdecken würden, entfallen
+  const placed = [];
+  const ctr = map.getCenter();
+  const cand = visibleCities().filter(c => cityWx.has(c[0]) && map.distance([c[1], c[2]], [S.place.lat, S.place.lon]) > 3000)
+    .sort((a, b) => a[3] - b[3] || map.distance([a[1], a[2]], ctr) - map.distance([b[1], b[2]], ctr));
+  cand.forEach(c => {
+    const w = cityWx.get(c[0]);
+    const pt = map.latLngToContainerPoint([c[1], c[2]]), hw = (48 + c[0].length * 6.6) / 2, hh = 12;
+    const box = { x1: pt.x - hw - 3, x2: pt.x + hw + 3, y1: pt.y - hh - 2, y2: pt.y + hh + 2 };
+    if (placed.some(o => box.x1 < o.x2 && box.x2 > o.x1 && box.y1 < o.y2 && box.y2 > o.y1)) return;
+    placed.push(box);
+    let ico = wmo(w.code)[0];
+    if (!w.day && w.code <= 1) ico = "🌙";
+    if (!w.day && w.code === 2) ico = "☁️";
+    cityLayer.addLayer(L.marker([c[1], c[2]], { pane: "labels", interactive: false, keyboard: false,
+      icon: L.divIcon({ className: "cw-wrap", iconSize: null,
+        html: '<div class="cw r' + c[3] + '"><span class="i">' + ico + '</span><b>' + Math.round(w.t) + '°</b><small>' + esc(c[0]) + '</small></div>' }) }));
+  });
+  cityLayer.addTo(map);
+}
+$("tempToggle").checked = S.showTemps !== false;
+S.showTemps = $("tempToggle").checked;
+$("tempToggle").addEventListener("change", () => { S.showTemps = $("tempToggle").checked; save(); drawCities(); loadCityWeather(); });
 
 // ---------- Tablet: Vollbild & Display anlassen ----------
 $("fsBtn").onclick = () => {
@@ -753,19 +1189,42 @@ async function keepAwake() {
 document.addEventListener("visibilitychange", keepAwake);
 keepAwake();
 
+// ---------- Automatische Aktualisierung (einstellbar, wird auf dem Gerät gespeichert) ----------
+const refreshMin = () => REFRESH_CHOICES.includes(S.refreshMin) ? S.refreshMin : REFRESH_MIN;
+let refreshTimer;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(refreshAll, refreshMin() * 60000);
+}
+REFRESH_CHOICES.forEach(m => {
+  const o = document.createElement("option"); o.value = m; o.textContent = m; $("refreshSel").appendChild(o);
+});
+$("refreshSel").value = refreshMin();
+$("refreshSel").addEventListener("change", () => {
+  S.refreshMin = +$("refreshSel").value; save();
+  scheduleRefresh();          // neuer Abstand gilt ab jetzt
+});
+
 // ---------- Start ----------
 function refreshAll() {
-  loadWeather(); loadWarnings(); loadTrains(); loadRadar();
-  $("updated").textContent = "Stand " + fmtTime(new Date()) + " · alle " + REFRESH_MIN + " Min.";
+  loadWeather(); loadWarnings(); loadTrains(); loadRadar(); loadCityWeather();
+  $("updated").textContent = "Stand " + fmtTime(new Date());
+  scheduleRefresh();
 }
 initMap(); animate();
 // Beim Drehen des Tablets: Karte neu vermessen, Zugliste neu kürzen
 const onTurn = () => { setTimeout(() => map.invalidateSize(), 200); if (lastDeps.length) renderTrains(); };
 if (portrait.addEventListener) portrait.addEventListener("change", onTurn); else portrait.addListener(onTurn);
 addEventListener("resize", () => map.invalidateSize());
+// Karte neu vermessen, sobald sich ihr Kasten ändert (z. B. wenn Züge oder Warnungen geladen sind)
+if ("ResizeObserver" in window) {
+  let rsT; new ResizeObserver(() => { clearTimeout(rsT); rsT = setTimeout(() => {
+    map.invalidateSize(); map.setView([S.place.lat, S.place.lon], map.getZoom(), { animate: false });
+  }, 150); }).observe($("map"));
+}
 $("refreshBtn").onclick = refreshAll;
 refreshAll();
-setInterval(refreshAll, REFRESH_MIN * 60 * 1000);   // alles alle 5 Minuten
+
 </script>
 </body>
 </html>
