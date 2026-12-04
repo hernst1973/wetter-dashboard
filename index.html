@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wetter &amp; Bahn">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#11151b">
 <title>Wetter & Bahn</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -64,6 +70,9 @@
     border-radius: 4px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
   .btn:hover { border-color: var(--amber); }
   a.btn { text-decoration: none; display: inline-block; }
+  .btn.primary-lite { border-color: var(--amber); color: var(--amber); }
+  /* Als installierte App: Vollbild-Knopf überflüssig */
+  @media (display-mode: standalone), (display-mode: fullscreen) { #fsBtn { display: none; } }
   #warnDetail { max-height: 28vh; overflow: auto; margin: 0 20px; padding: 12px 16px; border-radius: 0 0 6px 6px;
     background: var(--panel); border: 1px solid var(--line); border-top: 0; font-size: 14px; }
   #warnDetail h3 { margin: 0 0 4px; font-size: 15px; }
@@ -147,6 +156,7 @@
   .day .rain { color: var(--blue); font-size: 12px; min-height: 15px; }
   .err { color: var(--red); padding: 6px 0; font-size: 14px; }
   .err:empty { display: none; }
+  #weatherErr { color: var(--muted); font-size: 12px; }
 
   /* Züge */
   #board { overflow: auto; flex: 1; min-height: 0; }
@@ -251,6 +261,7 @@
     <div id="updated"></div>
     <label class="sel" title="Automatische Aktualisierung">alle
       <select id="refreshSel" class="mini-select" aria-label="Aktualisierung in Minuten"></select> Min.</label>
+    <button id="installBtn" class="btn primary-lite" type="button" hidden>App installieren</button>
     <button id="refreshBtn" class="btn" type="button">Aktualisieren</button>
     <button id="fsBtn" class="btn" type="button">Vollbild</button>
   </div>
@@ -364,7 +375,7 @@ const CITIES = [
   ["Buchloe",48.033,10.723,3],["Mindelheim",48.046,10.491,3],["Erding",48.306,11.907,3],["Ebersberg",48.077,11.971,3],
   ["Wolfratshausen",47.913,11.420,3],["Dießen",47.953,11.101,3],["Mammendorf",48.209,11.163,3],["Kissing",48.304,10.973,3]
 ];
-const CLOUD_GRID = { cols: 13, rows: 11 };                // Wolken-Raster über den sichtbaren Kartenausschnitt
+const CLOUD_GRID = { cols: 8, rows: 7 };                  // Wolken-Raster (56 Punkte) über den Kartenausschnitt
 const REFRESH_MIN = 5;                                    // Standard-Aktualisierung in Minuten
 const REFRESH_CHOICES = [1, 2, 5, 10, 15, 30];            // wählbar im Dashboard
 const TRAINS_PORTRAIT = 5;                                // Anzahl Züge im Hochformat
@@ -623,6 +634,24 @@ function renderLeg(l) {
       '</span><span>' + esc(l.to.name) + '</span><span class="gl">' + (gt ? "Gl. " + esc(gt) : "") + '</span></div>';
 }
 
+// ---------- Open-Meteo: gemeinsamer Abruf mit Rücksicht auf die Abfragegrenze ----------
+// Open-Meteo zählt jeden Ort einer Abfrage einzeln (kostenlos: einige Tausend pro Stunde je Internetanschluss).
+// Ist die Grenze erreicht (Antwort 429), pausieren Wolken und Städte-Temperaturen bis zur nächsten vollen Stunde;
+// das eigentliche Wetter versucht es bei jeder Aktualisierung weiter.
+let omBlockedUntil = +(localStorage.getItem("omBlockedUntil") || 0);
+async function omFetch(url, essential) {
+  if (!essential && Date.now() < omBlockedUntil) throw new Error("pausiert (Abfragegrenze)");
+  const r = await fetch(url);
+  if (r.status === 429) {
+    const d = new Date(); d.setMinutes(61, 0, 0);          // kurz nach der nächsten vollen Stunde
+    omBlockedUntil = d.getTime();
+    try { localStorage.setItem("omBlockedUntil", omBlockedUntil); } catch {}
+    throw new Error("limit");
+  }
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
 // ---------- Wetter ----------
 const WMO = {
   0: ["☀️", "Klar"], 1: ["🌤️", "Überwiegend klar"], 2: ["⛅", "Teils bewölkt"], 3: ["☁️", "Bedeckt"],
@@ -649,8 +678,25 @@ async function loadWeather() {
     "&hourly=temperature_2m,precipitation_probability,weather_code" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum" +
     "&timezone=auto&forecast_days=5&wind_speed_unit=kmh";
+  // Abrufen; bei Fehler die zuletzt geladenen Daten für denselben Ort weiter anzeigen
+  let j, cached = null;
+  try { cached = JSON.parse(localStorage.getItem("wxCache") || "null"); } catch {}
   try {
-    const j = await (await fetch(url)).json();
+    j = await omFetch(url, true);
+    if (!j.current) throw new Error("leer");
+    try { localStorage.setItem("wxCache", JSON.stringify({ lat: S.place.lat, lon: S.place.lon, at: Date.now(), j })); } catch {}
+  } catch (e) {
+    const same = cached && cached.lat === S.place.lat && cached.lon === S.place.lon && Date.now() - cached.at < 24 * 3600000;
+    const why = e.message === "limit" ? "Open-Meteo hat die stündliche Abfragegrenze erreicht" : "Wetterdienst nicht erreichbar";
+    if (!same) {
+      $("weatherErr").textContent = "Wetterdaten konnten nicht geladen werden (" + why + "). Neuer Versuch bei der nächsten Aktualisierung.";
+      $("now").innerHTML = '<div class="sub">Wetter nicht erreichbar</div>';
+      return;
+    }
+    j = cached.j;
+    $("weatherErr").textContent = "Zeige gespeicherte Wetterdaten von " + fmtTime(new Date(cached.at)) + " (" + why + "). Neuer Versuch bei der nächsten Aktualisierung.";
+  }
+  try {
     const c = j.current, [ico, txt] = wmo(c.weather_code);
     const today = j.daily;
     $("now").innerHTML =
@@ -669,7 +715,7 @@ async function loadWeather() {
 
     // nächste Stunden (alle 2 h)
     const h = j.hourly;
-    let start = h.time.findIndex(t => t >= c.time.slice(0, 13) + ":00");
+    let start = h.time.findIndex(t => t >= localInput(new Date()).slice(0, 13) + ":00");
     if (start < 0) start = 0;
     let strip = "";
     for (let k = 1; k <= 6; k++) {
@@ -688,8 +734,7 @@ async function loadWeather() {
              '<div class="rain">' + (d.precipitation_sum[i] > 0 ? d.precipitation_sum[i] + " mm" : "") + '</div></div>';
     }).join("");
   } catch (e) {
-    $("weatherErr").textContent = "Wetterdaten konnten nicht geladen werden. Läuft die Internetverbindung?";
-    $("now").innerHTML = '<div class="sub">Wetter nicht erreichbar</div>';
+    $("weatherErr").textContent = "Wetterdaten konnten nicht angezeigt werden.";
   }
 }
 
@@ -1022,7 +1067,7 @@ async function loadRadar() {
 // neue Werte geholt, sobald der Ausschnitt nicht mehr abgedeckt ist.
 const MERC = L.Projection.SphericalMercator;
 function viewBox() {
-  const b = map.getBounds().pad(0.3);
+  const b = map.getBounds().pad(1.0);       // großzügig, damit Verschieben/1x Zoomen kein Nachladen braucht
   return { s: Math.max(-75, b.getSouth()), n: Math.min(75, b.getNorth()), w: b.getWest(), e: b.getEast(), z: map.getZoom() };
 }
 function gridPoints(box) {
@@ -1049,9 +1094,7 @@ async function loadClouds() {
       "&longitude=" + pts.map(p => p[1]).join(",") +
       "&hourly=cloud_cover&past_hours=3&forecast_hours=5&timeformat=unixtime&timezone=GMT";
     cloudFetchAt = Date.now();
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(r.status);
-    let j = await r.json(); if (!Array.isArray(j)) j = [j];
+    let j = await omFetch(url, false); if (!Array.isArray(j)) j = [j];
     cloudData = { at: Date.now(), box, times: j[0].hourly.time.map(x => x * 1000), vals: j.map(x => x.hourly.cloud_cover) };
   } catch (e) { /* alte Wolken behalten, falls vorhanden */ }
 }
@@ -1060,7 +1103,7 @@ let cloudMoveT;
 function onMapMoved() {
   clearTimeout(cloudMoveT);
   if (cloudsCoverView()) return;
-  const wait = Math.max(700, 3000 - (Date.now() - cloudFetchAt));    // höchstens alle 3 s
+  const wait = Math.max(1000, 60000 - (Date.now() - cloudFetchAt));  // höchstens einmal pro Minute
   cloudMoveT = setTimeout(async () => { await loadClouds(); showFrame(idx); }, wait);
 }
 const cloudCache = new Map();
@@ -1130,14 +1173,13 @@ function visibleCities() {
 }
 async function loadCityWeather(force) {
   if (!S.showTemps || cityFetching) return;
-  const due = visibleCities().filter(c => { const w = cityWx.get(c[0]); return force || !w || Date.now() - w.at > 15 * 60000; });
+  const due = visibleCities().filter(c => { const w = cityWx.get(c[0]); return force || !w || Date.now() - w.at > 30 * 60000; });
   if (!due.length) return;
   cityFetching = true;
   try {
-    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + due.map(c => c[1]).join(",") +
-      "&longitude=" + due.map(c => c[2]).join(",") + "&current=temperature_2m,weather_code,is_day&timezone=GMT");
-    if (!r.ok) throw new Error(r.status);
-    let j = await r.json(); if (!Array.isArray(j)) j = [j];
+    let j = await omFetch("https://api.open-meteo.com/v1/forecast?latitude=" + due.map(c => c[1]).join(",") +
+      "&longitude=" + due.map(c => c[2]).join(",") + "&current=temperature_2m,weather_code,is_day&timezone=GMT", false);
+    if (!Array.isArray(j)) j = [j];
     j.forEach((x, i) => x.current && cityWx.set(due[i][0], { t: x.current.temperature_2m, code: x.current.weather_code, day: x.current.is_day, at: Date.now() }));
   } catch (e) { /* ohne Werte bleibt die Karte einfach ohne Beschriftung */ }
   cityFetching = false;
@@ -1204,6 +1246,22 @@ $("refreshSel").addEventListener("change", () => {
   S.refreshMin = +$("refreshSel").value; save();
   scheduleRefresh();          // neuer Abstand gilt ab jetzt
 });
+
+// ---------- Als App (PWA): Service Worker und Installieren-Knopf ----------
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+let installEvt = null;
+addEventListener("beforeinstallprompt", e => {   // Chrome meldet: Seite ist installierbar
+  e.preventDefault(); installEvt = e; $("installBtn").hidden = false;
+});
+$("installBtn").onclick = async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  await installEvt.userChoice.catch(() => {});
+  installEvt = null; $("installBtn").hidden = true;
+};
+addEventListener("appinstalled", () => { $("installBtn").hidden = true; });
 
 // ---------- Start ----------
 function refreshAll() {
