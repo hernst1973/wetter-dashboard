@@ -1137,6 +1137,7 @@ function initMap() {
   }).addTo(map);
   marker = L.circleMarker([S.place.lat, S.place.lon], { radius: 6, color: "#ffc20e", fillColor: "#ffc20e", fillOpacity: 1, pane: "markerPane" }).addTo(map);
   map.on("moveend", onMapMoved);
+  map.on("moveend zoomend", onRadarMoved);
   $("playBtn").onclick = () => { playing = !playing; $("playBtn").textContent = playing ? "Pause" : "Abspielen"; };
   $("timeSlider").addEventListener("input", e => {
     playing = false; $("playBtn").textContent = "Abspielen";
@@ -1170,25 +1171,73 @@ async function radarRange() {
   return times;
 }
 
-function radarLayer(t, fresh) {
-  return L.tileLayer.wms(RADAR_WMS, {
-    layers: RADAR_LAYER, format: "image/png", transparent: true, version: "1.3.0",
-    time: new Date(t).toISOString().replace(".000Z", "Z"), tileSize: 512, pane: "radar",
-    opacity: 0, maxZoom: 12, attribution: "", ...(fresh ? { _r: fresh } : {})
-  }).addTo(map);
+// Ein Radarbild pro Zeitpunkt für den sichtbaren Ausschnitt plus Rand (statt vieler Kacheln:
+// der DWD-Dienst antwortet pro Anfrage langsam, viele Kacheln stauen sich sonst minutenlang)
+let radarBox = null, radarRun = 0;
+function makeRadarBox() {
+  const sz = map.getSize(), z = map.getZoom(), c = map.project(map.getCenter(), z);
+  const w = Math.min(sz.x * 1.6, 2048), h = Math.min(sz.y * 1.6, 2048);         // Bild etwas größer als die Karte
+  const nw = map.unproject([c.x - w / 2, c.y - h / 2], z), se = map.unproject([c.x + w / 2, c.y + h / 2], z);
+  const pNW = L.CRS.EPSG3857.project(nw), pSE = L.CRS.EPSG3857.project(se);
+  return { z, w: Math.round(w), h: Math.round(h), bounds: L.latLngBounds(se, nw),
+           bbox: [pNW.x, pSE.y, pSE.x, pNW.y].map(v => v.toFixed(0)).join(",") };
+}
+function radarUrl(t, box, fresh) {
+  return RADAR_WMS + "?service=WMS&request=GetMap&version=1.3.0&layers=" + encodeURIComponent(RADAR_LAYER) +
+    "&styles=&format=image%2Fpng&transparent=true&crs=EPSG%3A3857&bbox=" + box.bbox + "&width=" + box.w + "&height=" + box.h +
+    "&time=" + encodeURIComponent(new Date(t).toISOString().replace(".000Z", "Z")) + (fresh ? "&_r=" + fresh : "");
+}
+function radarCoversView() {
+  return radarBox && radarBox.z === map.getZoom() && radarBox.bounds.contains(map.getBounds());
+}
+// Bilder für alle Zeitpunkte anlegen; das gerade gezeigte zuerst, dann nach Abstand
+// Bild entfernen und seinen Download abbrechen, damit sich bei DWD nichts staut
+function dropRadar(l) { const el = l.getElement && l.getElement(); if (el && !el.complete) el.src = ""; map.removeLayer(l); }
+function buildRadar(force) {
+  if (!frames.length) return;
+  let old = null;
+  if (force || !radarCoversView()) {
+    radarBox = makeRadarBox();
+    old = [...radarLayers.values()]; radarLayers.clear();
+    // Das bisher sichtbare Bild bleibt stehen, bis das neue geladen ist
+    old.forEach(l => { if (!(l.options.opacity > 0)) dropRadar(l); });
+    old = old.filter(l => l.options.opacity > 0);
+  }
+  const now = Date.now(), cur = frames[idx] ? frames[idx].t : frames[0].t;
+  const order = frames.map(f => f.t).sort((x, y) => Math.abs(x - cur) - Math.abs(y - cur));
+  order.forEach(t => {
+    if (radarLayers.has(t)) return;
+    const fresh = t > now - 5 * 60000 ? radarRun : 0;    // Vorhersagen ändern sich, daher neu laden
+    radarLayers.set(t, L.imageOverlay(radarUrl(t, radarBox, fresh), radarBox.bounds,
+      { pane: "radar", opacity: 0, interactive: false }).addTo(map));
+  });
+  if (old && old.length) {
+    const first = radarLayers.get(cur), done = () => old.forEach(l => map.hasLayer(l) && dropRadar(l));
+    if (first) first.once("load error", done); else done();
+    setTimeout(done, 30000);
+  }
+  // Zeitpunkte, die es nicht mehr gibt, entfernen
+  const keep = new Set(frames.map(f => f.t));
+  radarLayers.forEach((l, t) => { if (!keep.has(t)) { dropRadar(l); radarLayers.delete(t); } });
+  if (frames[idx]) showFrame(idx);
+}
+let radarMoveT;
+function onRadarMoved() {
+  clearTimeout(radarMoveT);
+  if (radarCoversView()) return;
+  radarMoveT = setTimeout(() => buildRadar(true), 600);
 }
 async function loadRadar() {
   try {
-    const times = await radarRange(), now = Date.now(), run = Math.floor(now / 300000);
-    // Alte Bilder entfernen; Vorhersagebilder werden bei jeder Aktualisierung neu geholt
-    for (const [t, l] of radarLayers) {
-      if (!times.includes(t) || t > now - 5 * 60000) { map.removeLayer(l); radarLayers.delete(t); }
-    }
-    times.forEach(t => { if (!radarLayers.has(t)) radarLayers.set(t, radarLayer(t, t > now - 5 * 60000 ? run : 0)); });
+    const times = await radarRange(), now = Date.now();
+    radarRun = Math.floor(now / 300000);
+    // Vorhersagebilder bei jeder Aktualisierung neu holen
+    radarLayers.forEach((l, t) => { if (t > now - 5 * 60000) { dropRadar(l); radarLayers.delete(t); } });
     frames = times.map(t => ({ t, fc: t > now }));
     $("timeSlider").max = frames.length - 1;
-    await loadClouds();
     idx = Math.max(0, frames.findIndex(f => f.fc) - 1);
+    buildRadar(false);
+    await loadClouds();
     showFrame(idx);
   } catch (e) {
     $("frameTime").textContent = "Radar nicht erreichbar";
