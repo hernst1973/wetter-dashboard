@@ -260,6 +260,40 @@
   .tp-more { display: flex; justify-content: space-between; margin-top: 8px; }
   @media (orientation: portrait) { .tp-form { grid-template-columns: 1fr; } #tpSwap { justify-self: start; } }
 
+  /* Fahrtverlauf eines Zuges */
+  .dep.clickable { cursor: pointer; }
+  .dep.clickable:hover .dir { text-decoration: underline; text-decoration-color: var(--muted); }
+  .run-box { width: min(1200px, 100%); height: 94vh; }
+  .run-box .head { margin-bottom: 4px; }
+  .run-box .head h2 { color: var(--text); font-size: 17px; }
+  .run-status { font-size: 16px; margin: 2px 0 10px; }
+  .run-status b { color: var(--amber); }
+  .run-body { flex: 1; min-height: 0; display: grid; gap: 12px; grid-template-columns: 6fr 5fr; }
+  @media (orientation: portrait), (max-width: 700px) { .run-body { grid-template-columns: 1fr; grid-template-rows: 42% 1fr; } }
+  #runMap { border-radius: 4px; min-height: 180px; background: #1b1f25; }
+  #runStops { overflow: auto; min-height: 0; padding-right: 4px; }
+  .rs { display: grid; grid-template-columns: 92px 22px 1fr auto; align-items: center; gap: 0 8px; min-height: 40px; font-size: 15px; }
+  .rs .tm { font-variant-numeric: tabular-nums; text-align: right; line-height: 1.2; }
+  .rs .tm small { display: block; font-size: 12px; }
+  .rs .late { color: var(--red); } .rs .ok { color: var(--green); }
+  .rs .dot { position: relative; align-self: stretch; }
+  .rs .dot::before { content: ""; position: absolute; left: 10px; top: 0; bottom: 0; width: 3px; background: var(--amber); }
+  .rs .dot::after { content: ""; position: absolute; left: 5px; top: calc(50% - 6.5px); width: 13px; height: 13px; border-radius: 50%;
+    background: var(--panel); border: 3px solid var(--amber); box-sizing: border-box; }
+  .rs:first-child .dot::before { top: 50%; } .rs:last-child .dot::before { bottom: 50%; }
+  .rs.past { color: var(--muted); } .rs.past .dot::before, .rs.past .dot::after { background: #4a5260; border-color: #4a5260; }
+  .rs.past .late, .rs.past .ok { color: var(--muted); }
+  .rs.here .dot::after { background: var(--amber); width: 17px; height: 17px; left: 3px; top: calc(50% - 8.5px); }
+  .rs.here .nm { font-weight: 700; }
+  .rs.mine .nm { color: var(--amber); font-weight: 600; }
+  .rs.cancel .nm, .rs.cancel .tm { text-decoration: line-through; color: var(--muted); }
+  .rs .gl { color: var(--amber); font-size: 13px; }
+  .rs.now { min-height: 30px; color: var(--amber); font-size: 14px; font-weight: 600; }
+  .rs.now .dot::before { background: #4a5260; }
+  .rs.now .dot::after { content: "🚆"; border: 0; background: none; width: auto; height: auto; left: -1px; top: calc(50% - 10px); font-size: 16px; }
+  .run-train { transform: translate(-50%, -50%); background: var(--amber); color: #111; border-radius: 12px; padding: 1px 8px 1px 5px;
+    font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 0 0 3px rgba(255,194,14,.35); }
+
   /* Radar */
   #map { flex: 1; min-height: 0; border-radius: 4px; background: #222; }
   .controls { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 14px; }
@@ -349,6 +383,16 @@
     <div class="err" id="weatherErr"></div>
   </section>
 </main>
+
+<div id="runPanel" class="overlay" hidden>
+  <div class="tp-box run-box" role="dialog" aria-label="Fahrtverlauf">
+    <div class="head"><span id="runLine" class="chipm"></span><h2 id="runTitle">Fahrtverlauf</h2><div class="spacer"></div>
+      <button id="runClose" class="btn" type="button">✕ Schließen</button></div>
+    <div id="runStatus" class="run-status"></div>
+    <div class="run-body"><div id="runMap"></div><div id="runStops"></div></div>
+    <div class="note" id="runNote"></div>
+  </div>
+</div>
 
 <div id="tripPanel" class="overlay" hidden>
   <div class="tp-box" role="dialog" aria-label="Verbindung suchen">
@@ -555,6 +599,200 @@ $("swapBtn").addEventListener("click", () => {
   $("board").innerHTML = '<div class="note">Lade Abfahrten …</div>';
   loadTrains();
 });
+
+// ---------- Fahrtverlauf eines Zuges (Halte, Echtzeit, berechnete Position) ----------
+// Die Bahn veröffentlicht keine GPS-Positionen. Die Position wird aus den Echtzeit-Zeiten an den Halten
+// berechnet und entlang der Strecke eingezeichnet.
+let runMap = null, runLayers = null, runData = null, runDep = null, runTick = null, runFetch = null, runFitted = false;
+
+function decodePolyline(str, precision) {
+  const f = Math.pow(10, precision || 6), out = []; let i = 0, lat = 0, lon = 0;
+  while (i < str.length) {
+    for (const k of [0, 1]) {
+      let b, shift = 0, res = 0;
+      do { b = str.charCodeAt(i++) - 63; res |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      const d = (res & 1) ? ~(res >> 1) : (res >> 1);
+      if (k === 0) lat += d; else lon += d;
+    }
+    out.push([lat / f, lon / f]);
+  }
+  return out;
+}
+const toDate = x => x ? new Date(x) : null;
+function runFromTransitous(tr) {
+  const leg = (tr.legs || []).find(l => l.mode !== "WALK") || (tr.legs || [])[0];
+  if (!leg) throw new Error("keine Fahrtdaten");
+  const conv = p => ({ name: p.name, lat: p.lat, lon: p.lon, arr: toDate(p.arrival), sArr: toDate(p.scheduledArrival),
+    dep: toDate(p.departure), sDep: toDate(p.scheduledDeparture), track: p.track || p.scheduledTrack || "", cancelled: !!p.cancelled });
+  const stops = [leg.from, ...(leg.intermediateStops || []), leg.to].map(conv);
+  stops[0].arr = stops[0].sArr = null; stops[stops.length - 1].dep = stops[stops.length - 1].sDep = null;
+  const g = leg.legGeometry;
+  return { line: lineName(leg), headsign: leg.headsign || leg.to.name, realtime: !!leg.realTime, cancelled: !!leg.cancelled,
+           stops, shape: g && g.points ? decodePolyline(g.points, g.precision || 6) : null };
+}
+function runFromRest(j) {
+  const t = j.trip || j, sv = t.stopovers || [];
+  if (!sv.length) throw new Error("keine Fahrtdaten");
+  const stops = sv.map(o => ({ name: o.stop.name, lat: o.stop.location.latitude, lon: o.stop.location.longitude,
+    arr: toDate(o.arrival), sArr: toDate(o.plannedArrival), dep: toDate(o.departure), sDep: toDate(o.plannedDeparture),
+    track: o.departurePlatform || o.arrivalPlatform || o.plannedDeparturePlatform || "", cancelled: !!o.cancelled }));
+  const shape = t.polyline && t.polyline.features ? t.polyline.features.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]) : null;
+  return { line: (t.line && t.line.name) || "", headsign: t.direction || stops[stops.length - 1].name, realtime: true,
+           cancelled: !!t.cancelled, stops, shape };
+}
+async function fetchRun(d) {
+  if (d.provider === "rest") {
+    const r = await fetch(TRANSPORT_REST + "/trips/" + encodeURIComponent(d.tripId) + "?stopovers=true&polyline=true&language=de");
+    if (!r.ok) throw new Error(r.status);
+    return runFromRest(await r.json());
+  }
+  const r = await fetch(TRANSITOUS + "/trip?tripId=" + encodeURIComponent(d.tripId));
+  if (!r.ok) throw new Error(r.status);
+  return runFromTransitous(await r.json());
+}
+
+// Wo ist der Zug zum Zeitpunkt now? Ergebnis: vor der Abfahrt, an einem Halt, zwischen zwei Halten, angekommen
+const tA = s => (s.arr || s.sArr || s.dep || s.sDep), tD = s => (s.dep || s.sDep || s.arr || s.sArr);
+function runPosition(stops, now) {
+  const n = stops.length;
+  if (now < tD(stops[0])) return { state: "before", i: 0 };
+  if (now >= tA(stops[n - 1])) return { state: "after", i: n - 1 };
+  for (let i = 0; i < n; i++) {
+    if (i > 0 && tA(stops[i]) <= now && now < tD(stops[i])) return { state: "at", i };
+    if (i < n - 1 && tD(stops[i]) <= now && now < tA(stops[i + 1])) {
+      const f = (now - tD(stops[i])) / Math.max(1, tA(stops[i + 1]) - tD(stops[i]));
+      return { state: "between", i, f: Math.min(1, Math.max(0, f)) };
+    }
+  }
+  return { state: "at", i: 0 };
+}
+// Halte auf die Strecke legen (nächster Streckenpunkt, in Fahrtrichtung) und Distanzen vorberechnen
+function prepareShape(run) {
+  let pts = run.shape && run.shape.length > 1 ? run.shape : run.stops.map(s => [s.lat, s.lon]);
+  const cum = [0];
+  for (let k = 1; k < pts.length; k++) {
+    const [a, b] = pts[k - 1], [c, d] = pts[k], kx = Math.cos(a * Math.PI / 180);
+    cum.push(cum[k - 1] + Math.hypot((d - b) * kx, c - a));
+  }
+  let from = 0;
+  const idx = run.stops.map(s => {
+    let best = from, bd = Infinity;
+    for (let k = from; k < pts.length; k++) {
+      const dd = (pts[k][0] - s.lat) ** 2 + (pts[k][1] - s.lon) ** 2;
+      if (dd < bd) { bd = dd; best = k; }
+    }
+    from = best; return best;
+  });
+  run.pts = pts; run.cum = cum; run.idx = idx;
+}
+function pointAt(run, dist) {
+  const { pts, cum } = run;
+  let k = 1; while (k < cum.length - 1 && cum[k] < dist) k++;
+  const seg = cum[k] - cum[k - 1], f = seg > 0 ? (dist - cum[k - 1]) / seg : 0;
+  return [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * f, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f];
+}
+function trainLatLng(run, pos) {
+  if (pos.state !== "between") { const s = run.stops[pos.i]; return { ll: [s.lat, s.lon], dist: run.cum[run.idx[pos.i]] }; }
+  const d0 = run.cum[run.idx[pos.i]], d1 = run.cum[run.idx[pos.i + 1]], dist = d0 + (d1 - d0) * pos.f;
+  return { ll: pointAt(run, dist), dist };
+}
+
+function delayTxt(real, plan) {
+  if (!real || !plan) return "";
+  const m = Math.round((real - plan) / 60000);
+  return m > 0 ? '<span class="late">+' + m + '</span>' : m < 0 ? '<span class="ok">' + m + '</span>' : '<span class="ok">pünktlich</span>';
+}
+function renderRun() {
+  const run = runData; if (!run) return;
+  const now = new Date(), pos = runPosition(run.stops, now), S0 = run.stops;
+  const mineNames = [S.station.name, S.target].filter(Boolean).map(n => n.toLowerCase().replace(/\s*hbf$/, ""));
+  const isMine = s => mineNames.some(m => s.name.toLowerCase().includes(m));
+  // Status oben
+  const next = pos.state === "between" ? S0[pos.i + 1] : S0[pos.i];
+  const delay = next ? Math.round(((next.arr || next.dep) - (next.sArr || next.sDep)) / 60000) : 0;
+  const dTxt = !run.realtime ? " · keine Echtzeitdaten" : delay > 0 ? ' · <span class="late">+' + delay + ' Min.</span>' : ' · <span class="ok">pünktlich</span>';
+  let st;
+  if (run.cancelled) st = '<span class="late">Diese Fahrt fällt aus.</span>';
+  else if (pos.state === "before") st = 'Noch nicht abgefahren · Abfahrt <b>' + esc(S0[0].name) + '</b> ' + fmtTime(tD(S0[0])) + dTxt;
+  else if (pos.state === "after") st = 'Angekommen in <b>' + esc(S0[S0.length - 1].name) + '</b> ' + fmtTime(tA(S0[S0.length - 1]));
+  else if (pos.state === "at") st = 'Hält in <b>' + esc(S0[pos.i].name) + '</b> · Weiterfahrt ' + fmtTime(tD(S0[pos.i])) + dTxt;
+  else st = 'Zwischen <b>' + esc(S0[pos.i].name) + '</b> und <b>' + esc(S0[pos.i + 1].name) + '</b> · an ' +
+            fmtTime(tA(S0[pos.i + 1])) + ' (noch ' + Math.max(0, Math.ceil((tA(S0[pos.i + 1]) - now) / 60000)) + ' Min.)' + dTxt;
+  $("runStatus").innerHTML = st;
+  // Liste der Halte
+  let html = "";
+  S0.forEach((s, i) => {
+    const past = pos.state === "after" || i < pos.i || (pos.state === "between" && i === pos.i);
+    const here = pos.state === "at" && i === pos.i || pos.state === "before" && i === 0;
+    const plan = i === 0 ? s.sDep : (s.sArr || s.sDep), real = i === 0 ? s.dep : (s.arr || s.dep);
+    const depExtra = i > 0 && i < S0.length - 1 && s.sDep && s.sArr && (s.sDep - s.sArr) >= 120000 ? '<small>ab ' + fmtTime(s.sDep) + '</small>' : "";
+    html += '<div class="rs' + (past ? " past" : "") + (here ? " here" : "") + (isMine(s) ? " mine" : "") + (s.cancelled ? " cancel" : "") + '">' +
+      '<div class="tm">' + (plan ? fmtTime(plan) : "") + ' ' + (run.realtime ? delayTxt(real, plan) : "") + depExtra + '</div>' +
+      '<div class="dot"></div><div class="nm">' + esc(s.name) + (s.cancelled ? ' <span class="late">Halt entfällt</span>' : "") + '</div>' +
+      '<div class="gl">' + (s.track ? "Gl. " + esc(s.track) : "") + '</div></div>';
+    if (pos.state === "between" && i === pos.i)
+      html += '<div class="rs now" id="runNow"><div class="tm"></div><div class="dot"></div><div class="nm">Zug ist hier unterwegs</div><div></div></div>';
+  });
+  const keepScroll = $("runStops").scrollTop;
+  $("runStops").innerHTML = html;
+  const focus = $("runNow") || $("runStops").querySelector(".rs.here");
+  if (!runFitted && focus) focus.scrollIntoView({ block: "center" }); else $("runStops").scrollTop = keepScroll;
+  // Karte
+  if (!run.pts) prepareShape(run);
+  const tp = trainLatLng(run, pos);
+  runLayers.clearLayers();
+  const split = run.cum.findIndex(c => c >= tp.dist);
+  const cut = split < 0 ? run.pts.length : split;
+  const passed = run.pts.slice(0, cut).concat([tp.ll]), ahead = [tp.ll].concat(run.pts.slice(cut));
+  if (passed.length > 1) L.polyline(passed, { color: "#6b7482", weight: 5, opacity: .9 }).addTo(runLayers);
+  if (ahead.length > 1) L.polyline(ahead, { color: "#ffc20e", weight: 5, opacity: .95 }).addTo(runLayers);
+  S0.forEach((s, i) => {
+    const mine = isMine(s);
+    L.circleMarker([s.lat, s.lon], { radius: mine ? 7 : 4, color: mine ? "#ffc20e" : "#e9edf2", weight: 2,
+      fillColor: "#1a2029", fillOpacity: 1 }).bindTooltip(esc(s.name) + (tA(s) ? " · " + fmtTime(tA(s)) : ""), { direction: "top" }).addTo(runLayers);
+  });
+  if (pos.state !== "after" && !run.cancelled)
+    L.marker(tp.ll, { interactive: false, zIndexOffset: 1000,
+      icon: L.divIcon({ className: "cw-wrap", iconSize: null, html: '<div class="run-train">🚆 ' + esc(run.line) + '</div>' }) }).addTo(runLayers);
+  if (!runFitted) {
+    runMap.invalidateSize();
+    runMap.fitBounds(L.latLngBounds(run.pts), { padding: [24, 24] });
+    runFitted = true;
+  }
+  $("runNote").textContent = "Position berechnet aus Fahrplan und Echtzeitdaten (keine GPS-Ortung) · Stand " +
+    fmtTime(run.at) + " · Quelle: " + (runDep.provider === "rest" ? "db.transport.rest" : "Transitous");
+}
+async function loadRun() {
+  try {
+    const r = await fetchRun(runDep); r.at = new Date();
+    runData = r; renderRun();
+  } catch (e) {
+    if (!runData) { $("runStatus").innerHTML = '<span class="late">Fahrtverlauf nicht abrufbar (' + esc(e.message || e) + ').</span>'; $("runStops").innerHTML = ""; }
+  }
+}
+function openRun(d) {
+  if (!d || !d.tripId) return;
+  runDep = d; runData = null; runFitted = false;
+  $("runLine").textContent = d.line; $("runTitle").textContent = "→ " + d.direction;
+  $("runStatus").textContent = "Lade Fahrtverlauf …"; $("runStops").innerHTML = ""; $("runNote").textContent = "";
+  $("runPanel").hidden = false;
+  if (!runMap) {
+    runMap = L.map("runMap", { zoomControl: true, attributionControl: true });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 15, className: "basemap",
+      attribution: "© OpenStreetMap · Fahrtdaten: Transitous" }).addTo(runMap);
+    runLayers = L.layerGroup().addTo(runMap);
+  } else runLayers.clearLayers();
+  setTimeout(() => runMap.invalidateSize(), 50);
+  runMap.setView([S.place.lat, S.place.lon], 9);
+  loadRun();
+  clearInterval(runTick); clearInterval(runFetch);
+  runTick = setInterval(renderRun, 5000);          // Position alle 5 s weiterrechnen
+  runFetch = setInterval(loadRun, 30000);          // Echtzeitdaten alle 30 s neu holen
+}
+function closeRun() { $("runPanel").hidden = true; clearInterval(runTick); clearInterval(runFetch); runData = null; }
+$("runClose").onclick = closeRun;
+$("runPanel").addEventListener("click", e => { if (e.target.id === "runPanel") closeRun(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("runPanel").hidden) closeRun(); });
 
 // ---------- Verbindungssuche (Transitous, alle Verkehrsmittel, mit Umstiegen) ----------
 const TP = { from: null, to: null, prev: null, next: null };
@@ -1076,14 +1314,16 @@ async function renderTrains() {
     $("trainNote").textContent = src + note;
     return;
   }
-  $("board").innerHTML = list.map(d => {
+  shownDeps = list;
+  $("board").innerHTML = list.map((d, i) => {
     const delayMin = d.realtime ? Math.round((d.actual - d.planned) / 60000) : null;
     let status = "";
     if (d.cancelled) status = '<span class="late">fällt aus</span>';
     else if (delayMin > 0) status = '<span class="late">+' + delayMin + ' (' + fmtTime(d.actual) + ')</span>';
     else if (delayMin === 0) status = '<span class="ok">pünktlich</span>';
     const arr = (S.target && d.arrAt) ? '<span class="arr">an ' + esc(S.target) + " " + fmtTime(d.arrAt) + '</span>' : "";
-    return '<div class="dep' + (d.cancelled ? " cancel" : "") + '">' +
+    return '<div class="dep' + (d.cancelled ? " cancel" : "") + (d.tripId ? " clickable" : "") + '" data-i="' + i + '"' +
+      (d.tripId ? ' role="button" tabindex="0" title="Fahrtverlauf anzeigen"' : "") + '>' +
       '<div class="t">' + fmtTime(d.planned) + status + '</div>' +
       '<div class="line">' + esc(d.line) + '</div>' +
       '<div class="dir">' + esc(d.direction) + arr + '</div>' +
@@ -1092,6 +1332,13 @@ async function renderTrains() {
   $("trainNote").textContent = src + (S.target ? " · nach " + S.target : "") + note;
 }
 $("onlyTrains").addEventListener("change", renderTrains);
+let shownDeps = [];
+$("board").addEventListener("click", e => {
+  const row = e.target.closest(".dep.clickable"); if (row) openRun(shownDeps[+row.dataset.i]);
+});
+$("board").addEventListener("keydown", e => {
+  const row = e.target.closest(".dep.clickable"); if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openRun(shownDeps[+row.dataset.i]); }
+});
 $("routeOnly").checked = S.routeOnly !== false;
 $("routeOnly").addEventListener("change", () => { S.routeOnly = $("routeOnly").checked; save(); renderTrains(); });
 
