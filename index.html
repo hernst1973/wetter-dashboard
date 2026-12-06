@@ -298,16 +298,38 @@
   .run-train { transform: translate(-50%, -50%); background: var(--amber); color: #111; border-radius: 12px; padding: 1px 8px 1px 5px;
     font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 0 0 3px rgba(255,194,14,.35); }
 
+  /* Eilmeldung der tagesschau */
+  #eil { display: flex; align-items: center; gap: 10px; background: #c62828; color: #fff; padding: 8px 14px 8px 20px; }
+  #eil[hidden] { display: none; }
+  #eil a { flex: 1; min-width: 0; color: #fff; text-decoration: none; display: flex; gap: 10px; align-items: baseline; }
+  #eil b { background: #fff; color: #c62828; border-radius: 3px; padding: 1px 6px; font-size: 12px; letter-spacing: .5px; flex: none; }
+  #eil span { font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #eil small { opacity: .85; flex: none; }
+  #eil button { background: none; border: 1px solid #fff8; color: #fff; border-radius: 4px; padding: 4px 10px; font: inherit; cursor: pointer; }
+  #eil.neu { animation: eilBlink 1s ease-in-out 4; }
+  @keyframes eilBlink { 50% { background: #ff5252; } }
+  @media (max-width: 600px) { #eil span { white-space: normal; font-size: 15px; } #eil a { flex-wrap: wrap; } }
+
   /* Wetter / Nachrichten */
-  .news-only { display: none; }
+  #weather:not(.big) #placeTitle { display: none; }      /* Ort steht schon oben in der Kopfzeile */
+  #weather .head { flex-wrap: wrap; }
+  @media (orientation: landscape) { #weather:not(.big) .head .search input { width: 140px; } }
+  .news-only, .stocks-only { display: none; }
+  body.wx-stocks #weather .stocks-only { display: flex; }
+  body.wx-stocks #weather .wx-only, body.wx-stocks #weather .facts, body.wx-stocks #weather .strip, body.wx-stocks #weather .days,
+  body.wx-stocks #weather #daysNote, body.wx-stocks #weather .err { display: none !important; }
+  #stocks { flex-direction: column; grid-column: 1 / -1; height: 290px; min-height: 0; }
+  #stocks .tradingview-widget-container { flex: 1; min-height: 0; }
+  #stocks .tradingview-widget-container__widget, #stocks iframe { height: 100% !important; width: 100% !important; }
+  #weather.big #stocks { flex: 1; height: auto; }
   body.wx-news #weather .news-only { display: flex; }
   body.wx-news #weather .wx-only, body.wx-news #weather .facts, body.wx-news #weather .strip, body.wx-news #weather .days,
   body.wx-news #weather #daysNote, body.wx-news #weather .err { display: none !important; }
   #news { flex-direction: column; grid-column: 1 / -1; height: 290px; min-height: 0; }
   #weather.big #news { flex: 1; height: auto; }
-  @media (orientation: landscape) { #news { height: 215px; } }
-  @media (orientation: portrait) and (min-width: 601px) { #news { height: 190px; } }
-  @media (max-width: 600px) { #news { height: 460px; } }
+  @media (orientation: landscape) { #news, #stocks { height: 215px; } }
+  @media (orientation: portrait) and (min-width: 601px) { #news, #stocks { height: 190px; } }
+  @media (max-width: 600px) { #news, #stocks { height: 460px; } }
   .news-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .chip-tab { background: var(--bg); color: var(--muted); border: 1px solid var(--line); border-radius: 14px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
   .chip-tab.on { background: var(--amber); border-color: var(--amber); color: #111; font-weight: 600; }
@@ -394,6 +416,10 @@
 </style>
 </head>
 <body>
+<div id="eil" hidden role="alert">
+  <a id="eilLink" target="_blank" rel="noopener"><b>EILMELDUNG</b><span id="eilText"></span><small id="eilTime"></small></a>
+  <button id="eilClose" type="button" title="Ausblenden" aria-label="Eilmeldung ausblenden">✕</button>
+</div>
 <header>
   <div class="clockbox"><div id="clock"></div><div id="date"></div></div>
   <div id="now"></div>
@@ -449,7 +475,7 @@
   <section id="weather">
     <div class="head">
       <h2 id="placeTitle" class="wx-only">Vorhersage</h2><button class="btn maxBtn" type="button" data-sec="weather" title="Groß anzeigen" aria-label="Bereich groß anzeigen">⤢</button>
-      <div class="seg" role="group" aria-label="Wetter oder Nachrichten"><button type="button" class="btn" id="modeWx">Wetter</button><button type="button" class="btn" id="modeNews">Nachrichten</button></div>
+      <div class="seg" role="group" aria-label="Wetter oder Nachrichten"><button type="button" class="btn" id="modeWx">Wetter</button><button type="button" class="btn" id="modeNews">Nachrichten</button><button type="button" class="btn" id="modeStocks">Börse</button></div>
       <div class="spacer"></div>
       <button id="geoBtn" class="btn geo wx-only" type="button" title="Standort verwenden" aria-label="Standort verwenden" aria-pressed="false">📍</button>
       <div class="search wx-only">
@@ -464,10 +490,14 @@
     <div class="err" id="weatherErr"></div>
     <div id="news" class="news-only">
       <div class="news-tabs" role="tablist">
-        <button type="button" class="chip-tab" data-src="welt">Welt</button><button type="button" class="chip-tab" data-src="de">Deutschland</button><button type="button" class="chip-tab" data-src="by">Bayern</button><button type="button" class="chip-tab" data-src="region">Region</button>
+        <button type="button" class="chip-tab" data-src="welt">Welt</button><button type="button" class="chip-tab" data-src="de">Deutschland</button><button type="button" class="chip-tab" data-src="by">Bayern</button><button type="button" class="chip-tab" data-src="region">Region</button><button type="button" class="chip-tab" data-src="ticker">Ticker</button>
       </div>
       <div id="newsList"></div>
       <div class="note" id="newsNote"></div>
+    </div>
+    <div id="stocks" class="stocks-only">
+      <div class="tradingview-widget-container" id="tvBox"><div class="tradingview-widget-container__widget"></div></div>
+      <div class="note">Kurse über TradingView · Indizes in Echtzeit als außerbörsliche Kurse (Pepperstone), ähnlich den L&amp;S-Indikationen · offizielle Xetra-Werte verzögert</div>
     </div>
   </section>
 </main>
@@ -2096,6 +2126,7 @@ const NEWS_SRC = {
   welt:   { label: "Welt",        ts: "https://www.tagesschau.de/api2u/news/?ressort=ausland", by: "tagesschau" },
   de:     { label: "Deutschland", ts: "https://www.tagesschau.de/api2u/news/?ressort=inland",  by: "tagesschau" },
   by:     { label: "Bayern",      ts: "https://www.tagesschau.de/api2u/news/?regions=2",       by: "BR24 über tagesschau" },
+  ticker: { label: "Ticker",      ts: "https://www.tagesschau.de/api2u/news/", by: "tagesschau, alle Ressorts, neueste zuerst", sort: true },
   region: { label: "Region",      rss: ["https://www.augsburger-allgemeine.de/friedberg/rss", "https://www.augsburger-allgemeine.de/augsburg/rss"],
             by: "Augsburger Allgemeine (Friedberg mit Mering und Kissing, Augsburg)" }
 };
@@ -2106,8 +2137,9 @@ async function fetchNews(key) {
   const src = NEWS_SRC[key];
   if (src.ts) {
     const j = await getJson(src.ts);
-    return (j.news || []).filter(n => n.title).map(n => ({ title: n.title.trim(), top: n.topline || "", text: shortTxt(n.firstSentence, 220),
+    const list = (j.news || []).filter(n => n.title).map(n => ({ title: n.title.trim(), top: n.topline || "", text: shortTxt(n.firstSentence, 220),
       date: new Date(n.date), url: n.shareURL || n.detailsweb, breaking: !!n.breakingNews }));
+    return src.sort ? list.sort((a, b) => b.date - a.date) : list;
   }
   const lists = await Promise.all(src.rss.map(u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
     .then(t => [...new DOMParser().parseFromString(t, "text/xml").querySelectorAll("item")]).catch(() => [])));
@@ -2152,14 +2184,76 @@ function renderNews() {
 document.querySelectorAll(".chip-tab").forEach(b => b.onclick = () => {
   newsTab = b.dataset.src; S.newsTab = newsTab; save(); $("newsList").scrollTop = 0; loadNews();
 });
+// ---------- Börse: offizielles, kostenloses Kurs-Widget von TradingView (aktualisiert sich selbst) ----------
+const STOCK_GROUPS = [
+  // Echtzeit: außerbörsliche Kurse (Pepperstone), laufen fast rund um die Uhr – ähnlich den L&S-Indikationen
+  { name: "Indizes (Echtzeit)", symbols: [["PEPPERSTONE:GER40", "DAX"], ["PEPPERSTONE:EUSTX50", "Euro Stoxx 50"], ["PEPPERSTONE:NAS100", "Nasdaq 100"],
+                               ["PEPPERSTONE:US500", "S&P 500"], ["PEPPERSTONE:US30", "Dow Jones"], ["PEPPERSTONE:JPN225", "Nikkei 225"]] },
+  { name: "Devisen & Rohstoffe", symbols: [["FX:EURUSD", "EUR/USD"], ["FX:EURCHF", "EUR/CHF"], ["OANDA:XAUUSD", "Gold ($/oz)"],
+                               ["OANDA:XAGUSD", "Silber ($/oz)"], ["TVC:UKOIL", "Öl Brent ($)"]] },
+  { name: "Krypto", symbols: [["BITSTAMP:BTCEUR", "Bitcoin (€)"], ["BITSTAMP:ETHEUR", "Ethereum (€)"]] },
+  // Offizielle Börsenindizes; im kostenlosen Widget nur verzögert
+  { name: "Xetra (verzögert)", symbols: [["XETR:DAX", "DAX"], ["XETR:MDAX", "MDAX"], ["XETR:TDXP", "TecDAX"]] }
+];
+let tvLoaded = false;
+function loadStocks() {
+  if (tvLoaded) return;
+  tvLoaded = true;
+  const sc = document.createElement("script");
+  sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-market-quotes.js"; sc.async = true;
+  sc.textContent = JSON.stringify({ width: "100%", height: "100%", colorTheme: "dark", isTransparent: true, locale: "de_DE", showSymbolLogo: false,
+    symbolsGroups: STOCK_GROUPS.map(g => ({ name: g.name, symbols: g.symbols.map(([name, displayName]) => ({ name, displayName })) })) });
+  $("tvBox").appendChild(sc);
+}
 function setWxMode(m) {
-  wxMode = m === "news" ? "news" : "wx"; S.wxMode = wxMode; save();
+  wxMode = ["news", "stocks"].includes(m) ? m : "wx"; S.wxMode = wxMode; save();
   document.body.classList.toggle("wx-news", wxMode === "news");
-  $("modeWx").classList.toggle("on", wxMode === "wx"); $("modeNews").classList.toggle("on", wxMode === "news");
+  document.body.classList.toggle("wx-stocks", wxMode === "stocks");
+  $("modeWx").classList.toggle("on", wxMode === "wx"); $("modeNews").classList.toggle("on", wxMode === "news"); $("modeStocks").classList.toggle("on", wxMode === "stocks");
   if (wxMode === "news") loadNews();
+  if (wxMode === "stocks") loadStocks();
 }
 $("modeWx").onclick = () => setWxMode("wx");
 $("modeNews").onclick = () => setWxMode("news");
+$("modeStocks").onclick = () => setWxMode("stocks");
+
+// ---------- Eilmeldungen der tagesschau (rote Leiste oben, jede Minute geprüft) ----------
+// Über den Cloudflare-Worker bzw. die PC-Version kommen nur die Eilmeldungen (sehr klein). Ohne Worker
+// wird ersatzweise die normale Nachrichtenliste genutzt, dann aber nur alle 5 Minuten (sie ist ca. 400 KB groß).
+let eilFallbackAt = 0, eilShown = null;
+async function checkEil() {
+  let items = null;
+  const base = NINA_LOCAL ? "" : NINA_PROXY ? NINA_PROXY.replace(/\/+$/, "") : null;
+  if (base !== null) { try { items = (await getJson(base + "/eil")).items; } catch {} }
+  if (!items) {
+    if (Date.now() - eilFallbackAt < 5 * 60000) return;
+    eilFallbackAt = Date.now();
+    try {
+      const j = await getJson("https://www.tagesschau.de/api2u/news/");
+      items = (j.news || []).filter(n => n.breakingNews).map(n => ({ id: n.sophoraId || n.title, title: n.title, topline: n.topline || "",
+        date: n.date, url: n.shareURL || n.detailsweb }));
+    } catch { return; }
+  }
+  const seen = S.eilSeen || [];
+  const fresh = (items || []).filter(n => !seen.includes(n.id) && (!n.date || Date.now() - new Date(n.date) < 6 * 3600000))
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+  const n = fresh[0];
+  if (!n) { $("eil").hidden = true; eilShown = null; return; }
+  if (eilShown !== n.id) {
+    $("eilText").textContent = (n.topline ? n.topline + ": " : "") + n.title;
+    $("eilTime").textContent = n.date ? fmtTime(new Date(n.date)) : "";
+    $("eilLink").href = n.url || "https://www.tagesschau.de/";
+    $("eil").hidden = false;
+    $("eil").classList.remove("neu"); void $("eil").offsetWidth; $("eil").classList.add("neu");   // kurz aufblinken
+    eilShown = n.id;
+    if (map) setTimeout(() => map.invalidateSize(), 50);
+  }
+}
+$("eilClose").onclick = () => {
+  if (eilShown) { S.eilSeen = [eilShown, ...(S.eilSeen || [])].slice(0, 30); save(); }
+  $("eil").hidden = true; eilShown = null; checkEil();
+};
+setInterval(checkEil, 60000);
 
 // ---------- Automatische Aktualisierung (einstellbar, wird auf dem Gerät gespeichert) ----------
 const refreshMin = () => REFRESH_CHOICES.includes(S.refreshMin) ? S.refreshMin : REFRESH_MIN;
@@ -2203,6 +2297,7 @@ function refreshAll() {
 initMap(); animate();
 setMapMode(S.mapMode);
 setWxMode(S.wxMode);
+checkEil();
 // Beim Drehen des Tablets: Karte neu vermessen, Zugliste neu kürzen
 const onTurn = () => { setTimeout(() => map.invalidateSize(), 200); if (lastDeps.length) renderTrains(); };
 if (portrait.addEventListener) portrait.addEventListener("change", onTurn); else portrait.addListener(onTurn);
