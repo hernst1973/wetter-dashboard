@@ -298,6 +298,31 @@
   .run-train { transform: translate(-50%, -50%); background: var(--amber); color: #111; border-radius: 12px; padding: 1px 8px 1px 5px;
     font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 0 0 3px rgba(255,194,14,.35); }
 
+  /* Wetter / Nachrichten */
+  .news-only { display: none; }
+  body.wx-news #weather .news-only { display: flex; }
+  body.wx-news #weather .wx-only, body.wx-news #weather .facts, body.wx-news #weather .strip, body.wx-news #weather .days,
+  body.wx-news #weather #daysNote, body.wx-news #weather .err { display: none !important; }
+  #news { flex-direction: column; grid-column: 1 / -1; height: 290px; min-height: 0; }
+  #weather.big #news { flex: 1; height: auto; }
+  @media (orientation: landscape) { #news { height: 215px; } }
+  @media (orientation: portrait) and (min-width: 601px) { #news { height: 190px; } }
+  @media (max-width: 600px) { #news { height: 460px; } }
+  .news-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chip-tab { background: var(--bg); color: var(--muted); border: 1px solid var(--line); border-radius: 14px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip-tab.on { background: var(--amber); border-color: var(--amber); color: #111; font-weight: 600; }
+  @media (pointer: coarse) { .chip-tab { padding: 8px 14px; font-size: 15px; } }
+  #newsList { overflow: auto; flex: 1; min-height: 0; }
+  .nw { display: grid; grid-template-columns: 48px 1fr; gap: 0 10px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
+  .nw:last-child { border-bottom: 0; }
+  .nw:hover .nw-h { text-decoration: underline; }
+  .nw-t { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; padding-top: 2px; }
+  .nw-top { color: var(--amber); font-size: 12px; font-weight: 600; }
+  .nw-h { font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .nw-s { color: var(--muted); font-size: 13px; line-height: 1.35; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .nw.breaking .nw-top { color: var(--red); }
+  #weather.big .nw-h { font-size: 18px; } #weather.big .nw-s { font-size: 15px; -webkit-line-clamp: 3; }
+
   /* Umschalter Radar / Verkehr */
   .seg { display: inline-flex; }
   .seg .btn { border-radius: 0; padding: 6px 12px; }
@@ -423,9 +448,11 @@
 
   <section id="weather">
     <div class="head">
-      <h2 id="placeTitle">Vorhersage</h2><button class="btn maxBtn" type="button" data-sec="weather" title="Groß anzeigen" aria-label="Bereich groß anzeigen">⤢</button><div class="spacer"></div>
-      <button id="geoBtn" class="btn geo" type="button" title="Standort verwenden" aria-label="Standort verwenden" aria-pressed="false">📍</button>
-      <div class="search">
+      <h2 id="placeTitle" class="wx-only">Vorhersage</h2><button class="btn maxBtn" type="button" data-sec="weather" title="Groß anzeigen" aria-label="Bereich groß anzeigen">⤢</button>
+      <div class="seg" role="group" aria-label="Wetter oder Nachrichten"><button type="button" class="btn" id="modeWx">Wetter</button><button type="button" class="btn" id="modeNews">Nachrichten</button></div>
+      <div class="spacer"></div>
+      <button id="geoBtn" class="btn geo wx-only" type="button" title="Standort verwenden" aria-label="Standort verwenden" aria-pressed="false">📍</button>
+      <div class="search wx-only">
         <input id="placeInput" type="search" placeholder="Ort ändern …" autocomplete="off" aria-label="Ort suchen">
         <div class="results" id="placeResults"></div>
       </div>
@@ -435,6 +462,13 @@
     <div class="days" id="days"></div>
     <div class="note big-only" id="daysNote">Ab Tag 8 nur Trend (heller dargestellt): So weit voraus werden Wettervorhersagen deutlich unsicherer.</div>
     <div class="err" id="weatherErr"></div>
+    <div id="news" class="news-only">
+      <div class="news-tabs" role="tablist">
+        <button type="button" class="chip-tab" data-src="welt">Welt</button><button type="button" class="chip-tab" data-src="de">Deutschland</button><button type="button" class="chip-tab" data-src="by">Bayern</button><button type="button" class="chip-tab" data-src="region">Region</button>
+      </div>
+      <div id="newsList"></div>
+      <div class="note" id="newsNote"></div>
+    </div>
   </section>
 </main>
 
@@ -1685,6 +1719,7 @@ function setBig(id, on) {
   setTimeout(() => map.invalidateSize(), 60);
   if (lastDeps.length) renderTrains();          // groß: mehr Abfahrten
   if (lastWx) renderStrip(lastWx);              // groß: Stunden einzeln
+  if (wxMode === "news") renderNews();
 }
 document.querySelectorAll(".maxBtn").forEach(b => b.onclick = () => setBig(b.dataset.sec, !isBig(b.dataset.sec)));
 document.addEventListener("keydown", e => { if (e.key === "Escape") { const o = document.querySelector("section.big"); if (o) setBig(o.id, false); } });
@@ -2055,6 +2090,77 @@ function setMapMode(m) {
 $("modeRadar").onclick = () => setMapMode("radar");
 $("modeTraffic").onclick = () => setMapMode("traffic");
 
+// ---------- Nachrichten (tagesschau / BR, Augsburger Allgemeine) ----------
+// Gezeigt werden Überschrift, kurzer Anrisstext und Link; der ganze Artikel öffnet sich bei der Quelle.
+const NEWS_SRC = {
+  welt:   { label: "Welt",        ts: "https://www.tagesschau.de/api2u/news/?ressort=ausland", by: "tagesschau" },
+  de:     { label: "Deutschland", ts: "https://www.tagesschau.de/api2u/news/?ressort=inland",  by: "tagesschau" },
+  by:     { label: "Bayern",      ts: "https://www.tagesschau.de/api2u/news/?regions=2",       by: "BR24 über tagesschau" },
+  region: { label: "Region",      rss: ["https://www.augsburger-allgemeine.de/friedberg/rss", "https://www.augsburger-allgemeine.de/augsburg/rss"],
+            by: "Augsburger Allgemeine (Friedberg mit Mering und Kissing, Augsburg)" }
+};
+const newsCache = {};
+let wxMode = "wx", newsTab = NEWS_SRC[S.newsTab] ? S.newsTab : "region";
+const shortTxt = (t, n) => { t = plainText(t || ""); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, "") + " …" : t; };
+async function fetchNews(key) {
+  const src = NEWS_SRC[key];
+  if (src.ts) {
+    const j = await getJson(src.ts);
+    return (j.news || []).filter(n => n.title).map(n => ({ title: n.title.trim(), top: n.topline || "", text: shortTxt(n.firstSentence, 220),
+      date: new Date(n.date), url: n.shareURL || n.detailsweb, breaking: !!n.breakingNews }));
+  }
+  const lists = await Promise.all(src.rss.map(u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(t => [...new DOMParser().parseFromString(t, "text/xml").querySelectorAll("item")]).catch(() => [])));
+  const seen = new Set(), out = [];
+  lists.flat().forEach(it => {
+    const g = sel => (it.querySelector(sel) || {}).textContent || "";
+    const title = g("title").trim(); if (!title || seen.has(title)) return; seen.add(title);
+    const url = g("link").trim(), m = url.match(/augsburger-allgemeine\.de\/([^/]+)\//);
+    const top = m ? m[1].split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join("-") : "";
+    out.push({ title, top, text: shortTxt(g("description"), 200), date: new Date(g("pubDate")), url, breaking: false });
+  });
+  if (!out.length) throw new Error("keine Meldungen");
+  return out.sort((a, b) => b.date - a.date);
+}
+function newsTime(d) {
+  if (isNaN(d)) return "";
+  const today = new Date().toDateString() === d.toDateString();
+  return today ? fmtTime(d) : d.toLocaleDateString("de-DE", { day: "numeric", month: "numeric" }) + "<br>" + fmtTime(d);
+}
+async function loadNews(force) {
+  if (wxMode !== "news") return;
+  const key = newsTab, c = newsCache[key];
+  renderNewsTabs();
+  if (c && !force && Date.now() - c.at < 10 * 60000) return renderNews();
+  if (!c) $("newsList").innerHTML = '<div class="note">Lade Nachrichten …</div>';
+  try { newsCache[key] = { at: Date.now(), items: await fetchNews(key) }; }
+  catch (e) { if (!c) { $("newsList").innerHTML = '<div class="err">Nachrichten nicht abrufbar (' + esc(e.message || e) + ').</div>'; return; } }
+  if (key === newsTab) renderNews();
+}
+function renderNewsTabs() {
+  document.querySelectorAll(".chip-tab").forEach(b => b.classList.toggle("on", b.dataset.src === newsTab));
+}
+function renderNews() {
+  const c = newsCache[newsTab]; if (!c) return;
+  const items = c.items.slice(0, isBig("weather") ? 60 : 30);
+  $("newsList").innerHTML = items.map(n =>
+    '<a class="nw' + (n.breaking ? " breaking" : "") + '" href="' + esc(n.url) + '" target="_blank" rel="noopener">' +
+    '<span class="nw-t">' + newsTime(n.date) + '</span><div>' + (n.top ? '<div class="nw-top">' + (n.breaking ? "EIL · " : "") + esc(n.top) + '</div>' : "") +
+    '<div class="nw-h">' + esc(n.title) + '</div>' + (n.text ? '<div class="nw-s">' + esc(n.text) + '</div>' : "") + '</div></a>').join("");
+  $("newsNote").textContent = "Quelle: " + NEWS_SRC[newsTab].by + " · Stand " + fmtTime(new Date(c.at)) + " · Antippen öffnet den Artikel";
+}
+document.querySelectorAll(".chip-tab").forEach(b => b.onclick = () => {
+  newsTab = b.dataset.src; S.newsTab = newsTab; save(); $("newsList").scrollTop = 0; loadNews();
+});
+function setWxMode(m) {
+  wxMode = m === "news" ? "news" : "wx"; S.wxMode = wxMode; save();
+  document.body.classList.toggle("wx-news", wxMode === "news");
+  $("modeWx").classList.toggle("on", wxMode === "wx"); $("modeNews").classList.toggle("on", wxMode === "news");
+  if (wxMode === "news") loadNews();
+}
+$("modeWx").onclick = () => setWxMode("wx");
+$("modeNews").onclick = () => setWxMode("news");
+
 // ---------- Automatische Aktualisierung (einstellbar, wird auf dem Gerät gespeichert) ----------
 const refreshMin = () => REFRESH_CHOICES.includes(S.refreshMin) ? S.refreshMin : REFRESH_MIN;
 let refreshTimer;
@@ -2089,13 +2195,14 @@ addEventListener("appinstalled", () => { $("installBtn").hidden = true; });
 
 // ---------- Start ----------
 function refreshAll() {
-  loadWeather(); loadWarnings(); loadTrains(); loadRadar(); loadCityWeather(); loadTraffic();
+  loadWeather(); loadWarnings(); loadTrains(); loadRadar(); loadCityWeather(); loadTraffic(); loadNews();
   if (S.useGeo && Date.now() - geoAt > 15 * 60000) locate(false);     // Standort höchstens alle 15 Min. prüfen
   $("updated").textContent = "Stand " + fmtTime(new Date());
   scheduleRefresh();
 }
 initMap(); animate();
 setMapMode(S.mapMode);
+setWxMode(S.wxMode);
 // Beim Drehen des Tablets: Karte neu vermessen, Zugliste neu kürzen
 const onTurn = () => { setTimeout(() => map.invalidateSize(), 200); if (lastDeps.length) renderTrains(); };
 if (portrait.addEventListener) portrait.addEventListener("change", onTurn); else portrait.addListener(onTurn);
