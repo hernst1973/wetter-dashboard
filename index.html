@@ -152,7 +152,10 @@
   #weather.big .strip div { font-size: 15px; } #weather.big .strip .i { font-size: 26px; }
   #weather.big .days { margin-top: 14px; padding-top: 14px; padding-left: 0; border-left: 0; border-top: 1px solid var(--line); font-size: 16px; }
   #weather.big .day .i { font-size: 30px; }
-  #weather.big .days { grid-template-columns: repeat(7, 1fr); }
+  #weather.big .days { grid-template-columns: repeat(7, 1fr); row-gap: 16px; }
+  #weather .day .dt { display: block; color: var(--muted); font-size: 12px; }
+  #weather .day.trend { opacity: .6; }
+  .big-only { display: none; } #weather.big .big-only { display: block; }
   @media (max-width: 600px) { #weather.big .strip { grid-template-columns: repeat(6, 1fr); }
     #weather.big .facts { grid-template-columns: repeat(2, 1fr); row-gap: 12px; } }
 
@@ -206,6 +209,7 @@
   .dep .t { font-variant-numeric: tabular-nums; font-size: 21px; font-weight: 600; }
   .dep .late { color: var(--red); font-size: 13px; display: block; font-weight: 400; }
   .dep .ok { color: var(--green); font-size: 13px; display: block; font-weight: 400; }
+  .dep .nort { color: var(--muted); font-size: 12px; display: block; font-weight: 400; }
   .dep .line { color: var(--amber); font-weight: 600; }
   .dep .dir { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dep .arr { display: block; color: var(--muted); font-size: 13px; }
@@ -294,6 +298,46 @@
   .run-train { transform: translate(-50%, -50%); background: var(--amber); color: #111; border-radius: 12px; padding: 1px 8px 1px 5px;
     font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 0 0 3px rgba(255,194,14,.35); }
 
+  /* Umschalter Radar / Verkehr */
+  .seg { display: inline-flex; }
+  .seg .btn { border-radius: 0; padding: 6px 12px; }
+  .seg .btn:first-child { border-radius: 4px 0 0 4px; } .seg .btn:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
+  .seg .btn.on { background: var(--amber); color: #111; border-color: var(--amber); font-weight: 600; }
+  .traffic-only { display: none; }
+  #radarwrap .head .btn, #radarwrap .head .chk { white-space: nowrap; }
+  #radarwrap .chk .sh { display: none; }
+  @media (orientation: landscape) { #radarwrap:not(.big) .chk .lg { display: none; } #radarwrap:not(.big) .chk .sh { display: inline; } }
+  body.map-traffic .traffic-only { display: block; }
+  body.map-traffic .radar-only, body.map-traffic #radarwrap .controls { display: none; }
+  #traffic { max-height: 34%; overflow: auto; margin-top: 8px; }
+  #radarwrap.big #traffic { max-height: 30%; }
+  body.map-traffic #routeForm { display: flex; }
+  #routeForm { gap: 6px; align-items: center; margin-bottom: 8px; }
+  .rt-field { flex: 1; min-width: 0; }
+  #radarwrap .rt-field input { width: 100%; }
+  #routeForm .results { z-index: 1100; min-width: 260px; max-width: calc(100vw - 32px); }
+  #rtToRes { left: auto; right: 0; }
+  @media (max-width: 600px) { #routeForm { flex-wrap: wrap; } .rt-field { flex: 1 1 calc(100% - 60px); } }
+  #routeSum:empty { display: none; }
+  #routeSum { padding: 4px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; font-size: 14px; }
+  #routeSum .main { font-size: 16px; font-weight: 600; }
+  #routeSum .late { color: var(--red); } #routeSum .ok { color: var(--green); }
+  #routeSum .alt { color: var(--muted); font-size: 13px; cursor: pointer; text-decoration: underline dotted; margin-top: 2px; }
+  .tr-ico { font-size: 18px; line-height: 1; align-self: start; }
+  .rt-pin { transform: translate(-50%, -50%); background: #4ea1ff; color: #071423; font-weight: 800; border-radius: 50%;
+    width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 12px; border: 2px solid #fff; }
+  .tr-item { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; padding: 7px 0; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14px; }
+  .tr-item:last-child { border-bottom: 0; }
+  .tr-road { background: #1d4fa3; color: #fff; font-weight: 700; border-radius: 3px; padding: 1px 6px; font-size: 13px; align-self: start; border: 1px solid #fff3; }
+  .tr-title { font-weight: 600; } .tr-sub { grid-column: 2 / 4; color: var(--muted); font-size: 13px; }
+  .tr-kind { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .tr-kind.jam { color: var(--red); } .tr-kind.slow { color: #ff9a2e; } .tr-kind.closed { color: #ff4f4f; }
+  .tr-pin { transform: translate(-50%, -50%); background: #e8423f; color: #fff; border-radius: 10px; padding: 0 6px; font-size: 12px;
+    font-weight: 700; white-space: nowrap; border: 1px solid #fff8; box-shadow: 0 1px 4px #0008; }
+  .tr-pin.slow { background: #ff9a2e; color: #111; } .tr-pin.closed { background: #111; color: #ff4f4f; border-color: #ff4f4f; }
+  .geo.on { background: var(--amber); border-color: var(--amber); }
+  .geo.busy { opacity: .6; }
+
   /* Radar */
   #map { flex: 1; min-height: 0; border-radius: 4px; background: #222; }
   .controls { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 14px; }
@@ -359,19 +403,28 @@
 
   <section id="radarwrap">
     <div class="head"><h2>Wetterradar</h2><button class="btn maxBtn" type="button" data-sec="radarwrap" title="Groß anzeigen" aria-label="Bereich groß anzeigen">⤢</button><div class="spacer"></div>
-      <label class="chk"><input type="checkbox" id="tempToggle" checked> Temperaturen</label>
-      <a id="woLink" class="btn" target="_blank" rel="noopener">WetterOnline ↗</a></div>
+      <div class="seg" role="group" aria-label="Kartenansicht"><button type="button" class="btn" id="modeRadar">Radar</button><button type="button" class="btn" id="modeTraffic">Verkehr</button></div>
+      <label class="chk radar-only" title="Temperaturen auf der Karte"><input type="checkbox" id="tempToggle" checked> <span class="lg">Temperaturen</span><span class="sh">°C</span></label>
+      <a id="woLink" class="btn radar-only" target="_blank" rel="noopener">WetterOnline ↗</a></div>
+    <div id="routeForm" class="traffic-only">
+      <div class="search rt-field"><input id="rtFrom" type="search" autocomplete="off" aria-label="Start der Route"><div class="results down" id="rtFromRes"></div></div>
+      <button id="rtSwap" class="btn swap" type="button" title="Start und Ziel tauschen" aria-label="Start und Ziel tauschen">⇄</button>
+      <div class="search rt-field"><input id="rtTo" type="search" placeholder="Ziel eingeben …" autocomplete="off" aria-label="Ziel der Route"><div class="results down" id="rtToRes"></div></div>
+      <button id="rtClear" class="btn" type="button" title="Route entfernen" aria-label="Route entfernen" hidden>✕</button>
+    </div>
     <div id="map"></div>
     <div class="controls">
       <button id="playBtn" class="btn" type="button">Pause</button>
       <input type="range" id="timeSlider" min="0" max="0" value="0" aria-label="Zeitpunkt des Radarbilds">
       <span id="frameTime"></span>
     </div>
+    <div id="traffic" class="traffic-only"><div id="routeSum"></div><div id="trafficList"></div><div class="note" id="trafficNote"></div></div>
   </section>
 
   <section id="weather">
     <div class="head">
       <h2 id="placeTitle">Vorhersage</h2><button class="btn maxBtn" type="button" data-sec="weather" title="Groß anzeigen" aria-label="Bereich groß anzeigen">⤢</button><div class="spacer"></div>
+      <button id="geoBtn" class="btn geo" type="button" title="Standort verwenden" aria-label="Standort verwenden" aria-pressed="false">📍</button>
       <div class="search">
         <input id="placeInput" type="search" placeholder="Ort ändern …" autocomplete="off" aria-label="Ort suchen">
         <div class="results" id="placeResults"></div>
@@ -380,6 +433,7 @@
     <div class="facts" id="facts"></div>
     <div class="strip" id="strip"></div>
     <div class="days" id="days"></div>
+    <div class="note big-only" id="daysNote">Ab Tag 8 nur Trend (heller dargestellt): So weit voraus werden Wettervorhersagen deutlich unsicherer.</div>
     <div class="err" id="weatherErr"></div>
   </section>
 </main>
@@ -468,13 +522,22 @@ const WARN_API = "https://api.brightsky.dev/alerts";      // DWD-Warnungen (übe
 // Browser, daher über eine Weiterleitung: hier die Adresse deines Cloudflare-Workers eintragen (ohne / am Ende).
 // Leer = keine NINA-Warnungen in der Webversion. Die PC-Version (dashboard.py) leitet selbst weiter.
 const NINA_PROXY = "https://nina-proxy.heikoernst.workers.dev";
-const NINA_LOCAL = false;                                 // wird von dashboard.py auf true gesetzt
+const NINA_LOCAL = false;
+// Verkehr: Staus und Vollsperrungen der Autobahn GmbH (kostenlos, ohne Schlüssel)
+const AUTOBAHN_API = "https://verkehr.autobahn.de/o/autobahn";
+const TRAFFIC_RADIUS_KM = 50;                             // Meldungen in diesem Umkreis um den Ort
+// Optional: farbiger Verkehrsfluss auf allen Straßen von TomTom (kostenloser Schlüssel nötig, leer = aus)
+const TOMTOM_KEY = "k8Q5OioSEs8sjkpk2YowIWUPb6yVqxSF";
+// Ungefähres Gebiet jeder Autobahn [Süd, West, Nord, Ost], einmalig aus den Daten der Autobahn GmbH ermittelt.
+// Damit fragt das Dashboard nur die Autobahnen in der Nähe ab.
+const AUTOBAHN_BBOX = {"A5":[47.59,7.53,50.8,9.5],"A4":[50.8,6.03,51.22,15],"A2":[51.54,6.88,54.22,12.65],"A6":[49.16,6.96,49.63,12.45],"A1":[49.3,6.67,54.36,10.98],"A3":[48.42,6.17,51.9,13.42],"A10":[52.28,12.82,52.71,13.8],"A11":[52.71,13.55,53.34,14.41],"A9":[48.19,11.2,52.28,12.91],"A12":[52.31,13.95,52.34,14.4],"A7":[47.56,9.33,54.8,10.66],"A13":[51.19,13.61,52.21,13.95],"A8":[47.76,6.37,50.41,12.93],"A14":[51.09,11.47,53.79,13.24],"A17":[50.78,13.63,51.04,13.9],"A15":[51.69,14,51.83,14.67],"A21":[53.72,10.21,54.14,10.33],"A19":[53.14,12.17,54.12,12.47],"A23":[53.68,9.05,54.19,9.8],"A20":[53.39,10.39,54.09,13.99],"A25":[53.47,10.08,53.5,10.2],"A24":[52.75,10.18,53.57,12.85],"A28":[53.02,7.58,53.29,8.69],"A27":[52.8,8.58,53.81,9.65],"A30":[52.19,7.04,52.34,8.46],"A31":[51.68,6.92,53.37,7.37],"A29":[52.88,8,53.53,8.28],"A37":[52.3,9.87,52.3,9.87],"A33":[51.63,8.09,52.23,8.72],"A40":[51.38,6.25,51.5,7.44],"A36":[51.78,10.49,52.23,11.66],"A39":[52.09,10.01,53.39,10.74],"A42":[51.5,6.89,51.56,7.28],"A43":[51.34,7.15,51.88,7.35],"A38":[51.24,10.18,51.47,12.55],"A44":[50.72,6.12,51.6,9.79],"A46":[51.1,6.36,51.46,8.43],"A52":[51.21,6.38,51.7,7.14],"A49":[50.75,9.03,51.24,9.43],"A48":[50.19,6.93,50.45,7.69],"A57":[50.99,6.19,51.65,6.9],"A60":[49.94,6.19,50.23,8.45],"A62":[49.44,7.05,49.6,7.5],"A45":[50.01,7.37,51.59,9.05],"A59":[50.73,6.76,51.53,7.16],"A63":[49.46,7.81,49.96,8.23],"A65":[49.21,8.15,49.45,8.35],"A70":[49.92,10.09,50.03,11.47],"A64":[49.76,6.58,49.76,6.58],"A61":[49.33,6.36,51.23,8.52],"A67":[49.6,8.48,50.01,8.6],"A66":[50.05,8.21,50.48,9.67],"A94":[48.14,11.71,48.28,12.76],"A72":[50.39,11.97,51.24,12.86],"A92":[48.35,11.72,48.8,12.88],"A73":[49.37,10.64,50.6,11.16],"A71":[50.1,10.16,51.39,11.29],"A81":[47.75,8.57,49.71,9.8],"A93":[47.61,11.85,50.32,12.2],"A99":[48.07,11.4,48.23,11.76],"A98":[47.59,7.63,47.83,8.96],"A95":[47.66,11.24,48.06,11.47],"A100":[52.47,13.28,52.54,13.38],"A103":[52.46,13.33,52.47,13.34],"A111":[52.55,13.24,52.64,13.31],"A96":[47.68,9.78,48.13,11.51],"A143":[51.47,11.86,51.47,11.86],"A117":[52.37,13.55,52.4,13.56],"A115":[52.38,13.15,52.5,13.28],"A210":[54.29,9.72,54.32,10.04],"A215":[54.19,9.96,54.32,10.11],"A226":[53.91,10.71,53.92,10.73],"A255":[53.52,10.02,53.52,10.02],"A261":[53.38,9.88,53.39,9.88],"A270":[53.17,8.57,53.19,8.71],"A281":[53.06,8.69,53.1,8.78],"A516":[51.5,6.83,51.54,6.87],"A320":[49.21,6.97,49.21,6.97],"A445":[51.46,7.89,51.56,7.96],"A352":[52.43,9.67,52.54,9.8],"A480":[50.57,8.48,50.63,8.74],"A485":[50.57,8.7,50.63,8.72],"A448":[51.46,7.29,51.47,7.41],"A553":[50.78,6.84,50.79,6.85],"A535":[51.24,7.09,51.25,7.09],"A544":[50.8,6.15,50.8,6.16],"A555":[50.81,6.97,50.85,6.99],"A562":[50.71,7.14,50.73,7.16],"A560":[50.78,7.15,50.8,7.24],"A620":[49.24,6.75,49.3,6.98],"A565":[50.63,7.05,50.76,7.13],"A571":[50.53,7.19,50.53,7.19],"A640":[49.27,6.78,49.27,6.78],"A643":[50.03,8.21,50.05,8.22],"A648":[50.13,8.58,50.13,8.58],"A656":[49.47,8.52,49.47,8.52],"A650":[49.47,8.27,49.48,8.4],"A671":[50,8.31,50.03,8.35],"A995":[48.03,11.59,48.09,11.67],"A661":[50.05,8.57,50.22,8.74],"A659":[49.52,8.56,49.55,8.63]};                                 // wird von dashboard.py auf true gesetzt
 
 const STATIONS = [
   { name: "Mering",                      queries: ["Mering", "Mering Bahnhof"],                          re: /mering/, at: /^mering(bf|bahnhof)?$/ },
   { name: "Augsburg Hbf",                queries: ["Augsburg Hbf", "Augsburg Hauptbahnhof"],             re: /augsburg.*(hbf|hauptbahnhof)/, at: /^augsburg(hbf|hauptbahnhof)$/ },
   { name: "Augsburg Haunstetter Straße", queries: ["Augsburg Haunstetterstraße", "Haunstetter Straße Augsburg"], re: /haunstetter/, at: /haunstetter/ },
-  { name: "München Hbf",                 queries: ["München Hbf", "München Hauptbahnhof"],               re: /munchen.*(hbf|hauptbahnhof)/, at: /^munchen(hbf|hauptbahnhof)$/ }
+  { name: "München Hbf",                 queries: ["München Hbf", "München Hauptbahnhof"],               re: /munchen.*(hbf|hauptbahnhof)/, at: /^munchen(hbf|hauptbahnhof)$/ },
+  { name: "München-Pasing",              queries: ["München Pasing", "Pasing"],                          re: /^(munchen)?pasing$/, at: /^(munchen)?pasing$/ }
 ];
 const DEFAULTS = {
   place:   { name: "Mering", lat: 48.2657, lon: 10.9906 },
@@ -538,9 +601,15 @@ setupSearch($("placeInput"), $("placeResults"), async q => {
     lat: x.latitude, lon: x.longitude
   }));
 }, it => {
-  S.place = { name: it.label, lat: it.lat, lon: it.lon }; save();
-  loadWeather(); loadWarnings(); moveMap();
+  if (S.useGeo) setGeo(false);          // Ort von Hand gewählt: Standort nicht mehr verfolgen
+  setPlace({ name: it.label, lat: it.lat, lon: it.lon });
 });
+function setPlace(p) {
+  S.place = p; save();
+  loadWeather(); loadWarnings(); moveMap();
+  if (mapMode === "traffic") { trafficFit = true; if (!RT.from) RT.data = null; loadTraffic(); }
+  rtPlaceholder();
+}
 
 async function searchTransitous(q) {
   const r = await fetch(TRANSITOUS + "/geocode?type=STOP&text=" + encodeURIComponent(q));
@@ -778,7 +847,7 @@ function openRun(d) {
   $("runPanel").hidden = false;
   if (!runMap) {
     runMap = L.map("runMap", { zoomControl: true, attributionControl: true });
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 15, className: "basemap",
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "basemap",
       attribution: "© OpenStreetMap · Fahrtdaten: Transitous" }).addTo(runMap);
     runLayers = L.layerGroup().addTo(runMap);
   } else runLayers.clearLayers();
@@ -959,7 +1028,7 @@ async function loadWeather() {
     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl" +
     "&hourly=temperature_2m,precipitation_probability,weather_code" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum" +
-    "&timezone=auto&forecast_days=7&wind_speed_unit=kmh";
+    "&timezone=auto&forecast_days=14&wind_speed_unit=kmh";
   // Abrufen; bei Fehler die zuletzt geladenen Daten für denselben Ort weiter anzeigen
   let j, cached = null;
   try { cached = JSON.parse(localStorage.getItem("wxCache") || "null"); } catch {}
@@ -1003,12 +1072,16 @@ async function loadWeather() {
   }
 }
 function renderDays(j) {
-    const d = j.daily, n = isBig("weather") ? 7 : 5;
+    // normal 5 Tage, in der großen Ansicht 14 Tage (ab Tag 8 als Trend gekennzeichnet)
+    const big = isBig("weather"), d = j.daily, n = big ? 14 : 5;
     $("days").innerHTML = d.time.slice(0, n).map((t, i) => {
-      const name = i === 0 ? "Heute" : new Date(t + "T12:00").toLocaleDateString("de-DE", { weekday: "short" });
-      return '<div class="day"><div>' + name + '</div><div class="i">' + wmo(d.weather_code[i])[0] + '</div>' +
+      const dt = new Date(t + "T12:00");
+      const name = i === 0 ? "Heute" : dt.toLocaleDateString("de-DE", { weekday: "short" }).replace(".", "") +
+                   (big ? '<small class="dt">' + dt.getDate() + "." + (dt.getMonth() + 1) + ".</small>" : "");
+      const mm = d.precipitation_sum[i];
+      return '<div class="day' + (big && i >= 7 ? " trend" : "") + '"><div>' + name + '</div><div class="i">' + wmo(d.weather_code[i])[0] + '</div>' +
              '<div>' + Math.round(d.temperature_2m_max[i]) + '° <span class="lo">' + Math.round(d.temperature_2m_min[i]) + '°</span></div>' +
-             '<div class="rain">' + (d.precipitation_sum[i] > 0 ? d.precipitation_sum[i] + " mm" : "") + '</div></div>';
+             '<div class="rain">' + (mm >= 0.1 ? String(Math.round(mm * 10) / 10).replace(".", ",") + " mm" : "") + '</div></div>';
     }).join("");
 }
 
@@ -1321,6 +1394,7 @@ async function renderTrains() {
     if (d.cancelled) status = '<span class="late">fällt aus</span>';
     else if (delayMin > 0) status = '<span class="late">+' + delayMin + ' (' + fmtTime(d.actual) + ')</span>';
     else if (delayMin === 0) status = '<span class="ok">pünktlich</span>';
+    else if (!d.realtime) status = '<span class="nort" title="Für diesen Zug liefert die Bahn gerade keine Echtzeitdaten">ohne Echtzeit</span>';
     const arr = (S.target && d.arrAt) ? '<span class="arr">an ' + esc(S.target) + " " + fmtTime(d.arrAt) + '</span>' : "";
     return '<div class="dep' + (d.cancelled ? " cancel" : "") + (d.tripId ? " clickable" : "") + '" data-i="' + i + '"' +
       (d.tripId ? ' role="button" tabindex="0" title="Fahrtverlauf anzeigen"' : "") + '>' +
@@ -1329,7 +1403,10 @@ async function renderTrains() {
       '<div class="dir">' + esc(d.direction) + arr + '</div>' +
       '<div class="gl">' + (d.platform ? "Gl. " + esc(d.platform) : "") + '</div></div>';
   }).join("");
-  $("trainNote").textContent = src + (S.target ? " · nach " + S.target : "") + note;
+  const noRt = list.filter(d => !d.realtime && !d.cancelled).length;
+  const rtNote = list.length && noRt >= list.length / 2
+    ? " · Hinweis: Für die meisten Züge liefert die Bahn gerade keine Echtzeitdaten, Verspätungen sind daher nicht sichtbar." : "";
+  $("trainNote").textContent = src + (S.target ? " · nach " + S.target : "") + note + rtNote;
 }
 $("onlyTrains").addEventListener("change", renderTrains);
 let shownDeps = [];
@@ -1375,11 +1452,13 @@ function initMap() {
   map.createPane("clouds").style.zIndex = 250;
   map.createPane("radar").style.zIndex = 260;
   map.createPane("labels").style.zIndex = 450;
+  map.createPane("traffic").style.zIndex = 440;
+  map.createPane("flow").style.zIndex = 430;
   map.on("zoomend moveend", () => { drawCities(); loadCityWeather(); });
   // OpenStreetMap-Karte (ohne Schlüssel), per Filter abgedunkelt,
   // damit weiße Wolken und farbiger Regen gut sichtbar sind
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 12, className: "basemap",
+    maxZoom: 19, className: "basemap",
     attribution: "© OpenStreetMap · Radar: DWD · Wolken: Open-Meteo"
   }).addTo(map);
   marker = L.circleMarker([S.place.lat, S.place.lon], { radius: 6, color: "#ffc20e", fillColor: "#ffc20e", fillOpacity: 1, pane: "markerPane" }).addTo(map);
@@ -1680,6 +1759,302 @@ async function keepAwake() {
 document.addEventListener("visibilitychange", keepAwake);
 keepAwake();
 
+// ---------- Standort (📍): Ort für Wetter, Radar, Warnungen und Verkehr automatisch ermitteln ----------
+let geoAt = 0;
+function setGeo(on) {
+  S.useGeo = on; save();
+  $("geoBtn").classList.toggle("on", on); $("geoBtn").setAttribute("aria-pressed", on);
+  $("geoBtn").title = on ? "Standort wird verwendet – tippen zum Ausschalten" : "Standort verwenden";
+}
+async function placeName(lat, lon) {
+  try {
+    const j = await getJson("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&accept-language=de&lat=" + lat + "&lon=" + lon);
+    const a = j.address || {};
+    const n = a.village || a.town || a.city || a.municipality || a.suburb || j.name;
+    if (n) return n;
+  } catch {}
+  try {
+    const j = await getJson("https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=de&latitude=" + lat + "&longitude=" + lon);
+    if (j.city || j.locality) return j.city || j.locality;
+  } catch {}
+  return "Mein Standort";
+}
+function locate(manual) {
+  if (!("geolocation" in navigator)) { if (manual) $("weatherErr").textContent = "Dieses Gerät kann keinen Standort liefern."; return; }
+  geoAt = Date.now();
+  $("geoBtn").classList.add("busy");
+  navigator.geolocation.getCurrentPosition(async pos => {
+    $("geoBtn").classList.remove("busy");
+    const lat = +pos.coords.latitude.toFixed(4), lon = +pos.coords.longitude.toFixed(4);
+    // Nur bei spürbarer Ortsänderung (über 2 km) umstellen
+    const moved = map.distance([lat, lon], [S.place.lat, S.place.lon]) > 2000;
+    if (moved || S.place.name === "Mein Standort") setPlace({ name: await placeName(lat, lon), lat, lon });
+  }, err => {
+    $("geoBtn").classList.remove("busy");
+    if (manual) {
+      $("weatherErr").textContent = err.code === 1
+        ? "Standort nicht erlaubt. Bitte in den Browser- bzw. App-Einstellungen den Standortzugriff für diese Seite freigeben."
+        : "Standort konnte nicht ermittelt werden. Ist die Ortung am Gerät eingeschaltet?";
+      setGeo(false);
+    }
+  }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60000 });
+}
+$("geoBtn").onclick = () => { if (S.useGeo) setGeo(false); else { setGeo(true); locate(true); } };
+setGeo(!!S.useGeo);
+
+// ---------- Verkehr: Staus und Sperrungen auf Autobahnen (Autobahn GmbH), optional Verkehrsfluss (TomTom) ----------
+let incLayer = null, ttStamp = String(Math.floor(Date.now() / 300000));
+let mapMode = "radar", trafficLayer = null, flowLayer = null, trafficItems = [], trafficAt = null, trafficBusy = false, trafficFit = true;
+// TomTom-Kacheln; der Zeitstempel sorgt dafür, dass sie bei jeder Aktualisierung (höchstens alle 5 Min.) neu kommen
+function ttUrl(kind) {
+  return "https://api.tomtom.com/traffic/map/4/tile/" + kind + "/{z}/{x}/{y}.png?key=" + encodeURIComponent(TOMTOM_KEY) + "&t=" + ttStamp;
+}
+function refreshTomTom() {
+  const st = String(Math.floor(Date.now() / 300000));
+  if (st === ttStamp) return;
+  ttStamp = st;
+  if (flowLayer) flowLayer.setUrl(ttUrl("flow/relative0-dark"));
+  if (incLayer) incLayer.setUrl(ttUrl("incidents/night"));
+}
+function nearRoads() {
+  const dLat = TRAFFIC_RADIUS_KM / 111, dLon = TRAFFIC_RADIUS_KM / (111 * Math.cos(S.place.lat * Math.PI / 180));
+  return Object.entries(AUTOBAHN_BBOX).filter(([, b]) =>
+    S.place.lat >= b[0] - dLat && S.place.lat <= b[2] + dLat && S.place.lon >= b[1] - dLon && S.place.lon <= b[3] + dLon).map(([a]) => a);
+}
+const ABN = { STATIONARY_TRAFFIC: ["Stau", "jam"], QUEUING_TRAFFIC: ["Stockender Verkehr", "slow"], SLOW_TRAFFIC: ["Zähfließend", "slow"] };
+async function loadTraffic(force) {
+  if (mapMode !== "traffic" || trafficBusy) return;
+  if (TOMTOM_KEY) refreshTomTom();
+  if (RT.to && TOMTOM_KEY) return calcRoute(!RT.data);          // Route aktiv: Störungen entlang der Route
+  trafficBusy = true;
+  if (!trafficItems.length) $("trafficList").innerHTML = '<div class="note">Lade Verkehrsmeldungen …</div>';
+  try {
+    const roads = nearRoads();
+    const parts = await Promise.all(roads.flatMap(a => ["warning", "closure"].map(svc =>
+      getJson(AUTOBAHN_API + "/" + a + "/services/" + svc).then(j => (j[svc] || []).map(x => ({ ...x, road: a, svc }))).catch(() => null))));
+    if (roads.length && parts.every(p => p === null)) throw new Error("nicht erreichbar");
+    const seen = new Set(), here = L.latLng(S.place.lat, S.place.lon);
+    trafficItems = parts.flat().filter(Boolean).filter(x => {
+      if (String(x.future) === "true") return false;
+      if (x.svc === "closure" && String(x.isBlocked) !== "true") return false;     // nur echte Vollsperrungen
+      if (seen.has(x.identifier)) return false; seen.add(x.identifier); return true;
+    }).map(x => {
+      const c = x.coordinate || {}, ll = L.latLng(+c.lat, +(c.long ?? c.lon));
+      const [label, cls] = x.svc === "closure" ? ["Gesperrt", "closed"] : (ABN[x.abnormalTrafficType] || ["Behinderung", "slow"]);
+      const lines = (x.description || []).map(t => String(t).trim())
+        .filter(t => t && !/^(Beginn|Ende|Zusammengesetzte Verkehrsinformation)/.test(t) && !t.startsWith(x.road + ":"));
+      let geo = null; try { geo = typeof x.geometry === "string" ? JSON.parse(x.geometry) : x.geometry; } catch {}
+      return { road: x.road, title: String(x.title || "").replace(/^A\d+\s*\|\s*/, "").trim(), dir: String(x.subtitle || "").trim(),
+               label, cls, info: lines.slice(0, 2).join(" · "), ll, geo, km: isNaN(ll.lat) ? 9999 : here.distanceTo(ll) / 1000 };
+    }).filter(x => x.km <= TRAFFIC_RADIUS_KM).sort((a, b) => (a.cls === "jam" ? 0 : 1) - (b.cls === "jam" ? 0 : 1) || a.km - b.km);
+    trafficAt = new Date();
+    renderTraffic(roads);
+  } catch (e) {
+    $("trafficNote").textContent = "Verkehrsmeldungen nicht abrufbar (" + (e.message || e) + "). Neuer Versuch bei der nächsten Aktualisierung.";
+  }
+  trafficBusy = false;
+}
+function renderTraffic(roads) {
+  trafficLayer.clearLayers();
+  rtPlaceholder();
+  if (RT.to && RT.data) return renderRoute();
+  trafficItems.forEach((t, i) => {
+    if (t.geo && /LineString/.test(t.geo.type))
+      L.geoJSON(t.geo, { pane: "traffic", interactive: false, style: { color: t.cls === "closed" ? "#ff4f4f" : t.cls === "jam" ? "#e8423f" : "#ff9a2e", weight: 6, opacity: .9 } }).addTo(trafficLayer);
+    if (!isNaN(t.ll.lat))
+      L.marker(t.ll, { pane: "traffic", interactive: false, keyboard: false, icon: L.divIcon({ className: "cw-wrap", iconSize: null,
+        html: '<div class="tr-pin ' + t.cls + '">' + (t.cls === "closed" ? "⛔ " : "⚠ ") + esc(t.road) + '</div>' }) }).addTo(trafficLayer);
+  });
+  $("trafficList").innerHTML = trafficItems.length ? trafficItems.map((t, i) =>
+    '<div class="tr-item" data-i="' + i + '"><span class="tr-road">' + esc(t.road) + '</span><span class="tr-title">' + esc(t.title) + '</span>' +
+    '<span class="tr-kind ' + t.cls + '">' + esc(t.label) + '</span><span class="tr-sub">' + esc(t.dir) + (t.info ? ' · ' + esc(t.info) : "") +
+    ' · ' + Math.round(t.km) + ' km entfernt</span></div>').join("")
+    : '<div class="note">✓ Keine Staus oder Vollsperrungen auf Autobahnen im Umkreis von ' + TRAFFIC_RADIUS_KM + ' km.</div>';
+  // Beim Umschalten oder Ortswechsel so zoomen, dass alle Meldungen und der Ort zu sehen sind
+  if (trafficFit) {
+    trafficFit = false;
+    const pts = trafficItems.filter(t => !isNaN(t.ll.lat)).map(t => t.ll).concat([L.latLng(S.place.lat, S.place.lon)]);
+    if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 11 });
+  }
+  $("trafficList").querySelectorAll(".tr-item").forEach(el => el.onclick = () => {
+    const t = trafficItems[+el.dataset.i]; if (!isNaN(t.ll.lat)) map.setView(t.ll, Math.max(map.getZoom(), 11));
+  });
+  $("trafficNote").textContent = "Autobahnen " + (roads.length ? roads.join(", ") : "–") + " · Stand " + fmtTime(trafficAt) +
+    " · Quelle: Autobahn GmbH" + (TOMTOM_KEY ? " · Straßenfarben (TomTom): grün frei, gelb/orange zäh, rot Stau" : "");
+}
+// ---------- Route mit Verkehrslage (TomTom: Routenberechnung, Störungen entlang der Strecke) ----------
+const RT = { from: S.routeFrom || null, to: S.routeTo || null, data: null, sel: 0, busy: false, fit: false };
+const TT_CAT = { 1: ["💥", "Unfall"], 2: ["🌫", "Nebel"], 3: ["⚠", "Gefahr"], 4: ["🌧", "Regen"], 5: ["❄", "Glätte"], 6: ["🚗", "Stau"],
+  7: ["🚧", "Fahrstreifen gesperrt"], 8: ["⛔", "Sperrung"], 9: ["🚧", "Baustelle"], 10: ["💨", "Wind"], 11: ["🌊", "Überflutung"], 14: ["⚠", "Pannenfahrzeug"] };
+function rtStart() { return RT.from || { label: S.place.name, lat: S.place.lat, lon: S.place.lon, isPlace: true }; }
+function rtPlaceholder() { $("rtFrom").placeholder = "Start: " + S.place.name + (S.useGeo ? " (Standort)" : ""); }
+async function ttSearch(q) {
+  const j = await getJson("https://api.tomtom.com/search/2/search/" + encodeURIComponent(q) + ".json?key=" + encodeURIComponent(TOMTOM_KEY) +
+    "&typeahead=true&limit=6&language=de-DE&countrySet=DE,AT,CH,IT,FR,CZ,NL,BE,DK,PL,LU&lat=" + S.place.lat + "&lon=" + S.place.lon);
+  return (j.results || []).map(x => {
+    const a = x.address || {};
+    return x.poi ? { label: x.poi.name, sub: a.freeformAddress || "", lat: x.position.lat, lon: x.position.lon }
+                 : { label: a.freeformAddress || q, sub: a.countrySubdivision || a.country || "", lat: x.position.lat, lon: x.position.lon };
+  });
+}
+// Abstand Punkt–Strecke in Metern (flache Näherung, für kurze Abstände genau genug)
+function segDist(p, a, b) {
+  const k = Math.cos(p[0] * Math.PI / 180) * 111320, m = 110540;
+  const ax = (a[1] - p[1]) * k, ay = (a[0] - p[0]) * m, bx = (b[1] - p[1]) * k, by = (b[0] - p[0]) * m;
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+  return Math.hypot(ax + t * dx, ay + t * dy);
+}
+function nearestSeg(p, pts) {
+  let best = Infinity, bi = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (Math.abs(pts[i][0] - p[0]) > 0.02 && Math.abs(pts[i + 1][0] - p[0]) > 0.02) continue;   // grob vorsortieren
+    const d = segDist(p, pts[i], pts[i + 1]); if (d < best) { best = d; bi = i; }
+  }
+  return [best, bi];
+}
+async function incidentsAlong(pts, cum) {
+  // Strecke in Stücke von ca. 60 km teilen und je Stück die Störungen im umgebenden Rechteck holen
+  const boxes = []; let start = 0;
+  for (let i = 1; i < pts.length; i++) if (cum[i] - cum[start] > 60000 || i === pts.length - 1) {
+    const seg = pts.slice(start, i + 1), la = seg.map(p => p[0]), lo = seg.map(p => p[1]);
+    boxes.push([Math.min(...lo) - 0.01, Math.min(...la) - 0.01, Math.max(...lo) + 0.01, Math.max(...la) + 0.01].map(v => v.toFixed(4)).join(","));
+    start = i;
+  }
+  const f = "{incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,events{description,code},startTime,endTime,from,to,length,delay,roadNumbers}}}";
+  const lists = await Promise.all(boxes.map(b => getJson("https://api.tomtom.com/traffic/services/5/incidentDetails?key=" + encodeURIComponent(TOMTOM_KEY) +
+    "&bbox=" + b + "&fields=" + encodeURIComponent(f) + "&language=de-DE&timeValidityFilter=present").then(j => j.incidents || []).catch(() => [])));
+  const seen = new Set(), out = [];
+  for (const inc of lists.flat()) {
+    const pr = inc.properties || {}; if (seen.has(pr.id)) continue; seen.add(pr.id);
+    const g = inc.geometry || {}; let c = g.type === "Point" ? [g.coordinates] : g.type === "LineString" ? g.coordinates : [];
+    c = c.map(x => [x[1], x[0]]); if (!c.length) continue;
+    // Störung zählt, wenn sie auf der Strecke liegt (mind. 60 % der Punkte näher als 40 m) und in Fahrtrichtung verläuft
+    const near = c.map(p => nearestSeg(p, pts));
+    const onRoute = near.filter(n => n[0] < 40).length / c.length;
+    if (onRoute < 0.6) continue;
+    if (c.length > 1) {
+      const i0 = near[0][1], i1 = near[near.length - 1][1];
+      if (i1 < i0) continue;                                         // Gegenrichtung
+      if (i1 === i0) { const s = pts[i0], e = pts[i0 + 1], v1 = [e[0] - s[0], e[1] - s[1]], v2 = [c[c.length - 1][0] - c[0][0], c[c.length - 1][1] - c[0][1]];
+        if (v1[0] * v2[0] + v1[1] * v2[1] < 0) continue; }
+    }
+    const [ico, name] = TT_CAT[pr.iconCategory] || ["⚠", "Störung"];
+    out.push({ ico, name, text: (pr.events || []).map(e => e.description).filter(Boolean).join(" · ") || name,
+      from: pr.from || "", to: pr.to || "", road: (pr.roadNumbers || [])[0] || "", delay: pr.delay || 0, len: pr.length || 0,
+      mag: pr.magnitudeOfDelay || 0, ll: c[0], line: c, km: cum[near[0][1]] / 1000 });
+  }
+  return out.sort((a, b) => a.km - b.km);
+}
+async function calcRoute(fit) {
+  if (!RT.to || !TOMTOM_KEY || RT.busy) return;
+  RT.busy = true; if (fit) RT.fit = true;
+  const A = rtStart(), B = RT.to;
+  if (!RT.data) $("routeSum").innerHTML = '<div class="note">Berechne Route …</div>';
+  try {
+    const j = await getJson("https://api.tomtom.com/routing/1/calculateRoute/" + A.lat + "," + A.lon + ":" + B.lat + "," + B.lon +
+      "/json?key=" + encodeURIComponent(TOMTOM_KEY) + "&traffic=true&travelMode=car&routeType=fastest&maxAlternatives=1&language=de-DE");
+    const routes = (j.routes || []).map(r => {
+      const pts = r.legs.flatMap(l => l.points).map(p => [p.latitude, p.longitude]), cum = [0];
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + segDist(pts[i], pts[i - 1], pts[i - 1]));
+      return { pts, cum, sum: r.summary };
+    });
+    if (!routes.length) throw new Error("keine Route gefunden");
+    const sel = Math.min(RT.sel, routes.length - 1);
+    routes[sel].inc = await incidentsAlong(routes[sel].pts, routes[sel].cum);
+    RT.data = { A, B, routes, at: new Date() }; RT.sel = sel;
+    renderTraffic(nearRoads());
+  } catch (e) {
+    $("routeSum").innerHTML = '<div class="err">Route nicht berechenbar (' + esc(e.message || e) + ').</div>';
+  }
+  RT.busy = false;
+}
+function selectRoute(i) {
+  RT.sel = i; const r = RT.data.routes[i];
+  if (r.inc) return renderTraffic(nearRoads());
+  incidentsAlong(r.pts, r.cum).then(inc => { r.inc = inc; renderTraffic(nearRoads()); });
+}
+const dur = s => { const m = Math.round(s / 60); return m < 60 ? m + " Min." : Math.floor(m / 60) + " Std. " + (m % 60) + " Min."; };
+function renderRoute() {
+  const d = RT.data, r = d.routes[RT.sel], sm = r.sum;
+  d.routes.forEach((x, i) => {
+    if (i === RT.sel) return;
+    L.polyline(x.pts, { pane: "traffic", color: "#8a97a8", weight: 4, opacity: .8, dashArray: "6 6" })
+      .on("click", () => selectRoute(i)).addTo(trafficLayer);
+  });
+  L.polyline(r.pts, { pane: "traffic", color: "#0b1a2a", weight: 9, opacity: .9, interactive: false }).addTo(trafficLayer);
+  L.polyline(r.pts, { pane: "traffic", color: "#4ea1ff", weight: 5, opacity: 1, interactive: false }).addTo(trafficLayer);
+  [["A", r.pts[0]], ["B", r.pts[r.pts.length - 1]]].forEach(([t, ll]) => L.marker(ll, { pane: "traffic", interactive: false,
+    icon: L.divIcon({ className: "cw-wrap", iconSize: null, html: '<div class="rt-pin">' + t + '</div>' }) }).addTo(trafficLayer));
+  (r.inc || []).forEach(t => {
+    if (t.line.length > 1) L.polyline(t.line, { pane: "traffic", color: t.name === "Stau" ? "#e8423f" : t.name === "Sperrung" ? "#ff4f4f" : "#ff9a2e", weight: 6, interactive: false }).addTo(trafficLayer);
+    L.marker(t.ll, { pane: "traffic", interactive: false, icon: L.divIcon({ className: "cw-wrap", iconSize: null,
+      html: '<div class="tr-pin' + (t.name === "Stau" || t.name === "Unfall" ? "" : t.name === "Sperrung" ? " closed" : " slow") + '">' + t.ico + (t.road ? " " + esc(t.road) : "") + '</div>' }) }).addTo(trafficLayer);
+  });
+  const delay = Math.round((sm.trafficDelayInSeconds || 0) / 60);
+  $("routeSum").innerHTML = '<div class="main">' + esc(d.A.label) + ' → ' + esc(d.B.label) + '</div>' +
+    '<div>' + (sm.lengthInMeters / 1000).toFixed(sm.lengthInMeters < 10000 ? 1 : 0).replace(".", ",") + ' km · <b>' + dur(sm.travelTimeInSeconds) + '</b> · Ankunft ' +
+    fmtTime(new Date(sm.arrivalTime)) + ' · ' + (delay > 0 ? '<span class="late">+' + delay + ' Min. durch Verkehr</span>' : '<span class="ok">ohne Verzögerung</span>') + '</div>' +
+    d.routes.map((x, i) => i === RT.sel ? "" : '<div class="alt" data-i="' + i + '">Alternative: ' + dur(x.sum.travelTimeInSeconds) + ' · ' +
+      Math.round(x.sum.lengthInMeters / 1000) + ' km' + (x.sum.trafficDelayInSeconds > 60 ? ' (+' + Math.round(x.sum.trafficDelayInSeconds / 60) + ' Min.)' : "") + ' – anzeigen</div>').join("");
+  $("routeSum").querySelectorAll(".alt").forEach(el => el.onclick = () => selectRoute(+el.dataset.i));
+  const inc = r.inc || [];
+  $("trafficList").innerHTML = inc.length ? inc.map((t, i) =>
+    '<div class="tr-item" data-i="' + i + '"><span class="tr-ico">' + t.ico + '</span><span class="tr-title">' + (t.road ? '<span class="tr-road">' + esc(t.road) + '</span> ' : "") + esc(t.text) + '</span>' +
+    '<span class="tr-kind ' + (t.name === "Stau" ? "jam" : t.name === "Sperrung" ? "closed" : "slow") + '">' + (t.delay > 60 ? "+" + Math.round(t.delay / 60) + " Min." : esc(t.name)) + '</span>' +
+    '<span class="tr-sub">' + (t.from || t.to ? esc(t.from) + (t.to ? " → " + esc(t.to) : "") + " · " : "") + (t.len >= 100 ? (t.len / 1000).toFixed(1).replace(".", ",") + " km · " : "") +
+    'nach ' + Math.round(t.km) + ' km</span></div>').join("")
+    : '<div class="note">✓ Keine Störungen auf der Route.</div>';
+  $("trafficList").querySelectorAll(".tr-item").forEach(el => el.onclick = () => map.setView(inc[+el.dataset.i].ll, Math.max(map.getZoom(), 13)));
+  if (RT.fit) { RT.fit = false; map.fitBounds(L.latLngBounds(r.pts), { padding: [24, 24] }); }
+  $("trafficNote").textContent = "Route und Störungen: TomTom, mit aktueller Verkehrslage · Stand " + fmtTime(d.at);
+  $("rtClear").hidden = false;
+}
+setupSearch($("rtFrom"), $("rtFromRes"), ttSearch, it => { RT.from = it; $("rtFrom").value = it.label; S.routeFrom = it; save(); RT.data = null; calcRoute(true); });
+setupSearch($("rtTo"), $("rtToRes"), ttSearch, it => { RT.to = it; $("rtTo").value = it.label; S.routeTo = it; save(); RT.sel = 0; RT.data = null; calcRoute(true); });
+$("rtFrom").addEventListener("input", () => { if (!$("rtFrom").value.trim() && RT.from) { RT.from = null; S.routeFrom = null; save(); RT.data = null; calcRoute(true); } });
+$("rtSwap").onclick = () => {
+  const a = RT.from || (RT.to ? rtStart() : null), b = RT.to;
+  if (!b) return;
+  RT.to = a; RT.from = b; S.routeTo = a; S.routeFrom = b; save();
+  $("rtFrom").value = b.label; $("rtTo").value = a.label; RT.sel = 0; RT.data = null; calcRoute(true);
+};
+$("rtClear").onclick = () => {
+  RT.to = RT.from = RT.data = null; S.routeTo = S.routeFrom = null; save();
+  $("rtTo").value = ""; $("rtFrom").value = ""; $("routeSum").innerHTML = ""; $("rtClear").hidden = true;
+  trafficFit = true; loadTraffic(true);
+};
+if (RT.from) $("rtFrom").value = RT.from.label;
+if (RT.to) $("rtTo").value = RT.to.label;
+if (!TOMTOM_KEY) $("routeForm").remove();
+rtPlaceholder();
+
+function setMapMode(m) {
+  mapMode = m === "traffic" ? "traffic" : "radar"; S.mapMode = mapMode; save();
+  const tr = mapMode === "traffic";
+  document.body.classList.toggle("map-traffic", tr);
+  $("modeRadar").classList.toggle("on", !tr); $("modeTraffic").classList.toggle("on", tr);
+  ["radar", "clouds", "labels"].forEach(p => { map.getPane(p).style.display = tr ? "none" : ""; });
+  if (tr) {
+    trafficFit = true;
+    if (!trafficLayer) trafficLayer = L.layerGroup().addTo(map);
+    if (TOMTOM_KEY && !flowLayer) {
+      // Verkehrsfluss (grün = frei, gelb/orange = zäh, rot = Stau) und Störungen (Unfälle, Baustellen, Sperrungen)
+      flowLayer = L.tileLayer(ttUrl("flow/relative0-dark"), { pane: "flow", opacity: .9, maxZoom: 19, attribution: "Verkehr © TomTom" });
+      incLayer = L.tileLayer(ttUrl("incidents/night"), { pane: "flow", zIndex: 2, maxZoom: 19 });
+    }
+    [flowLayer, incLayer].forEach(l => { if (l && !map.hasLayer(l)) l.addTo(map); });
+    if (!map.hasLayer(trafficLayer)) trafficLayer.addTo(map);
+    loadTraffic();
+  } else {
+    if (trafficLayer) map.removeLayer(trafficLayer);
+    [flowLayer, incLayer].forEach(l => { if (l && map.hasLayer(l)) map.removeLayer(l); });
+  }
+  setTimeout(() => map.invalidateSize(), 60);
+}
+$("modeRadar").onclick = () => setMapMode("radar");
+$("modeTraffic").onclick = () => setMapMode("traffic");
+
 // ---------- Automatische Aktualisierung (einstellbar, wird auf dem Gerät gespeichert) ----------
 const refreshMin = () => REFRESH_CHOICES.includes(S.refreshMin) ? S.refreshMin : REFRESH_MIN;
 let refreshTimer;
@@ -1714,11 +2089,13 @@ addEventListener("appinstalled", () => { $("installBtn").hidden = true; });
 
 // ---------- Start ----------
 function refreshAll() {
-  loadWeather(); loadWarnings(); loadTrains(); loadRadar(); loadCityWeather();
+  loadWeather(); loadWarnings(); loadTrains(); loadRadar(); loadCityWeather(); loadTraffic();
+  if (S.useGeo && Date.now() - geoAt > 15 * 60000) locate(false);     // Standort höchstens alle 15 Min. prüfen
   $("updated").textContent = "Stand " + fmtTime(new Date());
   scheduleRefresh();
 }
 initMap(); animate();
+setMapMode(S.mapMode);
 // Beim Drehen des Tablets: Karte neu vermessen, Zugliste neu kürzen
 const onTurn = () => { setTimeout(() => map.invalidateSize(), 200); if (lastDeps.length) renderTrains(); };
 if (portrait.addEventListener) portrait.addEventListener("change", onTurn); else portrait.addListener(onTurn);
@@ -1726,7 +2103,8 @@ addEventListener("resize", () => map.invalidateSize());
 // Karte neu vermessen, sobald sich ihr Kasten ändert (z. B. wenn Züge oder Warnungen geladen sind)
 if ("ResizeObserver" in window) {
   let rsT; new ResizeObserver(() => { clearTimeout(rsT); rsT = setTimeout(() => {
-    map.invalidateSize(); map.setView([S.place.lat, S.place.lon], map.getZoom(), { animate: false });
+    map.invalidateSize();
+    if (mapMode !== "traffic") map.setView([S.place.lat, S.place.lon], map.getZoom(), { animate: false });
   }, 150); }).observe($("map"));
 }
 $("refreshBtn").onclick = refreshAll;
