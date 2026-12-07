@@ -44,6 +44,10 @@
   .clockbox { display: flex; flex-direction: column; line-height: 1.1; }
   #clock { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
   #date { color: var(--muted); font-size: 13px; }
+  #sky { color: var(--muted); font-size: 13px; margin-top: 3px; white-space: nowrap; display: flex; gap: 10px; align-items: center; }
+  #sky span { display: inline-flex; align-items: center; gap: 3px; }
+  #sky .mo { font-size: 16px; line-height: 1; }
+  #sky b { color: var(--text); font-weight: 600; }
   #now { display: flex; align-items: center; gap: 12px; flex: 0 1 auto; min-width: 0; }
   #now .icon { font-size: 38px; line-height: 1; }
   #now .temp { font-size: 38px; font-weight: 600; line-height: 1; }
@@ -123,6 +127,8 @@
     header { padding: 8px 12px; gap: 6px 12px; }
     #updated { display: none; }
     #date { font-size: 12px; }
+    #sky { font-size: 12px; gap: 8px; }
+    #sky .mname { display: none; }
     #clock { font-size: 24px; }
     #now .icon, #now .temp { font-size: 30px; }
     #now .desc { font-size: 14px; } #now .sub { font-size: 12px; }
@@ -421,7 +427,7 @@
   <button id="eilClose" type="button" title="Ausblenden" aria-label="Eilmeldung ausblenden">✕</button>
 </div>
 <header>
-  <div class="clockbox"><div id="clock"></div><div id="date"></div></div>
+  <div class="clockbox"><div id="clock"></div><div id="date"></div><div id="sky"></div></div>
   <div id="now"></div>
   <div id="warn"></div>
   <div class="actions">
@@ -617,10 +623,12 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const fmtTime = d => d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
 // ---------- Uhr ----------
+let tickMin = -1;
 function tick() {
   const n = new Date();
   $("clock").textContent = n.toLocaleTimeString("de-DE");
   $("date").textContent = n.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+  if (n.getMinutes() !== tickMin) { if (tickMin !== -1) renderSky(); tickMin = n.getMinutes(); }   // Mond u. Datum laufen mit
 }
 setInterval(tick, 1000); tick();
 
@@ -1091,7 +1099,7 @@ async function loadWeather() {
   const url = "https://api.open-meteo.com/v1/forecast?latitude=" + S.place.lat + "&longitude=" + S.place.lon +
     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl" +
     "&hourly=temperature_2m,precipitation_probability,weather_code" +
-    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset" +
     "&timezone=auto&forecast_days=14&wind_speed_unit=kmh";
   // Abrufen; bei Fehler die zuletzt geladenen Daten für denselben Ort weiter anzeigen
   let j, cached = null;
@@ -1130,6 +1138,7 @@ async function loadWeather() {
 
     lastWx = j;
     renderStrip(j);
+    renderSky();
 
   } catch (e) {
     $("weatherErr").textContent = "Wetterdaten konnten nicht angezeigt werden.";
@@ -1164,6 +1173,39 @@ function renderStrip(j) {
   }
   $("strip").innerHTML = strip;
   renderDays(j);
+}
+
+// ---------- Sonne und Mond in der Kopfzeile ----------
+// Sonnenauf-/-untergang kommen mit der Wettervorhersage (Ortszeit des gewählten Orts),
+// die Mondphase wird aus dem mittleren Mondumlauf (29,53 Tage) berechnet.
+const MOON = [["🌑", "Neumond"], ["🌒", "Zunehmende Sichel"], ["🌓", "Erstes Viertel"], ["🌔", "Zunehmender Mond"],
+              ["🌕", "Vollmond"], ["🌖", "Abnehmender Mond"], ["🌗", "Letztes Viertel"], ["🌘", "Abnehmende Sichel"]];
+function moonInfo(d) {
+  const P = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);           // bekannter Neumond
+  const age = (((d - ref) / 86400000) % P + P) % P;
+  const lit = Math.round((1 - Math.cos(2 * Math.PI * age / P)) / 2 * 100);
+  // Neumond und Vollmond nur, wenn sie wirklich nah sind (± 1 Tag), Viertel ± 1 Tag, sonst Sichel bzw. Mond
+  const q = age / P * 4, k = Math.round(q), near = Math.abs(q - k) * P / 4 <= 1;
+  const idx = near ? (k % 4) * 2 : Math.floor(q) * 2 + 1;
+  const toFull = ((P / 2 - age) + P) % P, toNew = P - age;
+  return { icon: MOON[idx][0], name: MOON[idx][1], lit, toFull, toNew };
+}
+function renderSky() {
+  const m = moonInfo(Date.now());
+  const nextTxt = m.toFull < m.toNew ? "Vollmond in " + Math.round(m.toFull) + " Tagen" : "Neumond in " + Math.round(m.toNew) + " Tagen";
+  let sun = "";
+  const d = lastWx && lastWx.daily;
+  if (d && d.sunrise) {
+    const today = localInput(new Date()).slice(0, 10);
+    let i = d.time.indexOf(today); if (i < 0) i = 0;
+    const up = d.sunrise[i].slice(11, 16), down = d.sunset[i].slice(11, 16);
+    const mins = (new Date(d.sunset[i]) - new Date(d.sunrise[i])) / 60000;
+    const len = Math.floor(mins / 60) + ":" + String(Math.round(mins % 60)).padStart(2, "0");
+    sun = '<span title="Sonnenaufgang ' + esc(S.place.name) + '">🌅 <b>' + up + '</b></span>' +
+          '<span title="Sonnenuntergang ' + esc(S.place.name) + ' · Tageslänge ' + len + ' h">🌇 <b>' + down + '</b></span>';
+  }
+  $("sky").innerHTML = sun + '<span title="' + m.name + ' · ' + m.lit + ' % beleuchtet · ' + nextTxt + '">' +
+    '<span class="mo">' + m.icon + '</span><span class="mname">' + m.name + '</span> ' + m.lit + ' %</span>';
 }
 
 // Link zum WetterRadar von WetterOnline für den gewählten Ort
@@ -2125,16 +2167,35 @@ $("modeTraffic").onclick = () => setMapMode("traffic");
 const NEWS_SRC = {
   welt:   { label: "Welt",        ts: "https://www.tagesschau.de/api2u/news/?ressort=ausland", by: "tagesschau" },
   de:     { label: "Deutschland", ts: "https://www.tagesschau.de/api2u/news/?ressort=inland",  by: "tagesschau" },
-  by:     { label: "Bayern",      ts: "https://www.tagesschau.de/api2u/news/?regions=2",       by: "BR24 über tagesschau" },
+  by:     { label: "Bayern",      br24: true, ts: "https://www.tagesschau.de/api2u/news/?regions=2", by: "BR24 (Rubrik Bayern)" },
   ticker: { label: "Ticker",      ts: "https://www.tagesschau.de/api2u/news/", by: "tagesschau, alle Ressorts, neueste zuerst", sort: true },
   region: { label: "Region",      rss: ["https://www.augsburger-allgemeine.de/friedberg/rss", "https://www.augsburger-allgemeine.de/augsburg/rss"],
             by: "Augsburger Allgemeine (Friedberg mit Mering und Kissing, Augsburg)" }
 };
-const newsCache = {};
+const newsCache = {}, newsBusy = {};
 let wxMode = "wx", newsTab = NEWS_SRC[S.newsTab] ? S.newsTab : "region";
 const shortTxt = (t, n) => { t = plainText(t || ""); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, "") + " …" : t; };
+// BR24 erlaubt keinen direkten Abruf aus dem Browser: der RSS-Feed kommt über den Worker bzw. die PC-Version.
+async function fetchBr24() {
+  const base = NINA_LOCAL ? "" : NINA_PROXY ? NINA_PROXY.replace(/\/+$/, "") : null;
+  if (base === null) throw new Error("kein Proxy");
+  const r = await fetch(base + "/br24");
+  if (!r.ok) throw new Error("BR24 " + r.status);
+  const items = [...new DOMParser().parseFromString(await r.text(), "text/xml").querySelectorAll("item")];
+  const out = items.map(it => {
+    const g = sel => (it.querySelector(sel) || {}).textContent || "";
+    return { cat: [...it.querySelectorAll("category")].map(c => c.textContent.trim()), title: g("title").trim(), top: "",
+             text: shortTxt(g("description"), 220), date: new Date(g("pubDate")), url: g("link").trim(), breaking: false };
+  }).filter(n => n.title && n.cat.includes("Bayern"));
+  if (!out.length) throw new Error("keine Meldungen");
+  return out.sort((a, b) => b.date - a.date);
+}
 async function fetchNews(key) {
   const src = NEWS_SRC[key];
+  if (src.br24) {
+    try { src.by = "BR24 (Rubrik Bayern)"; return await fetchBr24(); }
+    catch { src.by = "BR24 über tagesschau (BR24-Feed gerade nicht erreichbar)"; }
+  }
   if (src.ts) {
     const j = await getJson(src.ts);
     const list = (j.news || []).filter(n => n.title).map(n => ({ title: n.title.trim(), top: n.topline || "", text: shortTxt(n.firstSentence, 220),
@@ -2165,8 +2226,11 @@ async function loadNews(force) {
   renderNewsTabs();
   if (c && !force && Date.now() - c.at < 10 * 60000) return renderNews();
   if (!c) $("newsList").innerHTML = '<div class="note">Lade Nachrichten …</div>';
+  if (newsBusy[key]) return;                       // läuft schon (z. B. beim Start doppelt angestoßen)
+  newsBusy[key] = true;
   try { newsCache[key] = { at: Date.now(), items: await fetchNews(key) }; }
   catch (e) { if (!c) { $("newsList").innerHTML = '<div class="err">Nachrichten nicht abrufbar (' + esc(e.message || e) + ').</div>'; return; } }
+  finally { newsBusy[key] = false; }
   if (key === newsTab) renderNews();
 }
 function renderNewsTabs() {
@@ -2297,7 +2361,7 @@ function refreshAll() {
 initMap(); animate();
 setMapMode(S.mapMode);
 setWxMode(S.wxMode);
-checkEil();
+checkEil(); renderSky();
 // Beim Drehen des Tablets: Karte neu vermessen, Zugliste neu kürzen
 const onTurn = () => { setTimeout(() => map.invalidateSize(), 200); if (lastDeps.length) renderTrains(); };
 if (portrait.addEventListener) portrait.addEventListener("change", onTurn); else portrait.addListener(onTurn);
