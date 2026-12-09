@@ -362,6 +362,42 @@
   @media (orientation: landscape) { #radarwrap:not(.big) .chk .lg { display: none; } #radarwrap:not(.big) .chk .sh { display: inline; } }
   body.map-traffic .traffic-only { display: block; }
   body.map-traffic .radar-only, body.map-traffic #radarwrap .controls { display: none; }
+  /* Tanken */
+  .fuel-only { display: none; }
+  body.map-fuel .fuel-only { display: block; }
+  body.map-fuel #fuelForm { display: flex; }
+  body.map-fuel .radar-only, body.map-fuel #radarwrap .controls { display: none; }
+  #fuelForm { gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  #fuelForm .seg .btn { padding: 5px 10px; }
+  #fuel { max-height: 38%; overflow: auto; margin-top: 8px; }
+  #radarwrap.big #fuel { max-height: 32%; }
+  .fu-item { display: grid; grid-template-columns: 26px 1fr auto auto; gap: 1px 10px; padding: 7px 0; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14px; align-items: baseline; }
+  .fu-item:last-child { border-bottom: 0; }
+  .fu-item.closed { opacity: .5; }
+  .fu-item.sel { background: #ffffff0d; }
+  .fu-rank { color: var(--muted); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+  .fu-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fu-sub { grid-column: 2 / 5; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fu-price { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fu-price sup { font-size: 11px; margin-left: 1px; }
+  .fu-tr { font-size: 13px; font-weight: 600; white-space: nowrap; min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+  .fu-tr.up { color: var(--red); } .fu-tr.down { color: #3ecf6e; } .fu-tr.same { color: var(--muted); font-weight: 400; }
+  .fu-pin { transform: translate(-50%, -100%); background: #2b3644; color: #fff; border: 1px solid #fff4; border-radius: 6px; padding: 1px 6px;
+            font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 1px 4px #0008; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .fu-pin::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -5px; border: 5px solid transparent; border-top-color: inherit; border-bottom: 0; }
+  .fu-pin.c1 { background: #1f9d55; } .fu-pin.c2 { background: #8a8f2a; } .fu-pin.c3 { background: #b4532a; }
+  .fu-pin.closed { background: #444; color: #aaa; }
+  .fu-pin.sel { outline: 2px solid #fff; z-index: 1000; }
+  .fu-pin .a { font-size: 11px; margin-left: 3px; } .fu-pin .a.up { color: #ffb3b3; } .fu-pin .a.down { color: #b9ffcf; }
+  .fu-pin sup { font-size: 9px; }
+  /* Querformat: Karte links, Preisliste rechts daneben */
+  @media (orientation: landscape) and (min-width: 601px) {
+    body.map-fuel #radarwrap { display: grid; grid-template-columns: 1fr minmax(240px, 44%); grid-template-rows: auto auto minmax(0, 1fr); column-gap: 12px; }
+    body.map-fuel #radarwrap > .head, body.map-fuel #fuelForm { grid-column: 1 / 3; }
+    body.map-fuel #radarwrap #map { grid-column: 1; grid-row: 3; min-height: 0; height: auto; }
+    body.map-fuel #fuel { grid-column: 2; grid-row: 3; max-height: none; margin-top: 0; min-height: 0; display: flex; flex-direction: column; }
+    body.map-fuel #fuelList { flex: 1; min-height: 0; overflow: auto; }
+  }
   #traffic { max-height: 34%; overflow: auto; margin-top: 8px; }
   #radarwrap.big #traffic { max-height: 30%; }
   body.map-traffic #routeForm { display: flex; }
@@ -459,8 +495,8 @@
   </section>
 
   <section id="radarwrap">
-    <div class="head"><h2>Wetterradar</h2><button class="btn maxBtn" type="button" data-sec="radarwrap" title="Groß anzeigen" aria-label="Bereich groß anzeigen">⤢</button><div class="spacer"></div>
-      <div class="seg" role="group" aria-label="Kartenansicht"><button type="button" class="btn" id="modeRadar">Radar</button><button type="button" class="btn" id="modeTraffic">Verkehr</button></div>
+    <div class="head"><h2 id="radarTitle">Wetterradar</h2><button class="btn maxBtn" type="button" data-sec="radarwrap" title="Groß anzeigen" aria-label="Bereich groß anzeigen">⤢</button><div class="spacer"></div>
+      <div class="seg" role="group" aria-label="Kartenansicht"><button type="button" class="btn" id="modeRadar">Radar</button><button type="button" class="btn" id="modeTraffic">Verkehr</button><button type="button" class="btn" id="modeFuel">Tanken</button></div>
       <label class="chk radar-only" title="Temperaturen auf der Karte"><input type="checkbox" id="tempToggle" checked> <span class="lg">Temperaturen</span><span class="sh">°C</span></label>
       <a id="woLink" class="btn radar-only" target="_blank" rel="noopener">WetterOnline ↗</a></div>
     <div id="routeForm" class="traffic-only">
@@ -469,6 +505,11 @@
       <div class="search rt-field"><input id="rtTo" type="search" placeholder="Ziel eingeben …" autocomplete="off" aria-label="Ziel der Route"><div class="results down" id="rtToRes"></div></div>
       <button id="rtClear" class="btn" type="button" title="Route entfernen" aria-label="Route entfernen" hidden>✕</button>
     </div>
+    <div id="fuelForm" class="fuel-only">
+      <div class="seg" role="group" aria-label="Kraftstoff"><button type="button" class="btn" data-fuel="diesel">Diesel</button><button type="button" class="btn" data-fuel="e10">E10</button><button type="button" class="btn" data-fuel="e5">Super</button></div>
+      <select id="fuelRad" class="mini-select" aria-label="Umkreis"><option value="3">3 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option><option value="25">25 km</option></select>
+      <label class="chk"><input type="checkbox" id="fuelOpen"> nur geöffnete</label>
+    </div>
     <div id="map"></div>
     <div class="controls">
       <button id="playBtn" class="btn" type="button">Pause</button>
@@ -476,6 +517,7 @@
       <span id="frameTime"></span>
     </div>
     <div id="traffic" class="traffic-only"><div id="routeSum"></div><div id="trafficList"></div><div class="note" id="trafficNote"></div></div>
+    <div id="fuel" class="fuel-only"><div id="fuelList"></div><div class="note" id="fuelNote"></div></div>
   </section>
 
   <section id="weather">
@@ -680,6 +722,7 @@ function setPlace(p) {
   S.place = p; save();
   loadWeather(); loadWarnings(); moveMap();
   if (mapMode === "traffic") { trafficFit = true; if (!RT.from) RT.data = null; loadTraffic(); }
+  if (mapMode === "fuel") { fuelFit = true; loadFuel(true); }
   rtPlaceholder();
 }
 
@@ -2137,11 +2180,18 @@ if (!TOMTOM_KEY) $("routeForm").remove();
 rtPlaceholder();
 
 function setMapMode(m) {
-  mapMode = m === "traffic" ? "traffic" : "radar"; S.mapMode = mapMode; save();
-  const tr = mapMode === "traffic";
+  mapMode = m === "traffic" || m === "fuel" ? m : "radar"; S.mapMode = mapMode; save();
+  const tr = mapMode === "traffic", fu = mapMode === "fuel";
   document.body.classList.toggle("map-traffic", tr);
-  $("modeRadar").classList.toggle("on", !tr); $("modeTraffic").classList.toggle("on", tr);
-  ["radar", "clouds", "labels"].forEach(p => { map.getPane(p).style.display = tr ? "none" : ""; });
+  document.body.classList.toggle("map-fuel", fu);
+  $("modeRadar").classList.toggle("on", mapMode === "radar"); $("modeTraffic").classList.toggle("on", tr); $("modeFuel").classList.toggle("on", fu);
+  $("radarTitle").textContent = tr ? "Verkehr" : fu ? "Tanken" : "Wetterradar";
+  ["radar", "clouds", "labels"].forEach(p => { map.getPane(p).style.display = mapMode !== "radar" ? "none" : ""; });
+  if (fu) {
+    if (!fuelLayer) fuelLayer = L.layerGroup().addTo(map);
+    if (!map.hasLayer(fuelLayer)) fuelLayer.addTo(map);
+    fuelFit = true; loadFuel();
+  } else if (fuelLayer && map.hasLayer(fuelLayer)) map.removeLayer(fuelLayer);
   if (tr) {
     trafficFit = true;
     if (!trafficLayer) trafficLayer = L.layerGroup().addTo(map);
@@ -2161,6 +2211,121 @@ function setMapMode(m) {
 }
 $("modeRadar").onclick = () => setMapMode("radar");
 $("modeTraffic").onclick = () => setMapMode("traffic");
+$("modeFuel").onclick = () => setMapMode("fuel");
+
+// ---------- Tanken: aktuelle Spritpreise (Markttransparenzstelle über Tankerkönig, CC BY 4.0) ----------
+// Der persönliche Tankerkönig-Schlüssel liegt nicht in dieser Seite, sondern im Cloudflare-Worker bzw. in der PC-Version.
+// Abgerufen wird nur, solange „Tanken“ angezeigt wird, und höchstens alle 5 Minuten (der Worker speichert zusätzlich 5 Min.).
+// Die Pfeile zeigen die letzte Preisänderung, die dieses Gerät gesehen hat (Verlauf wird lokal gespeichert).
+const FUEL_NAMES = { diesel: "Diesel", e10: "Super E10", e5: "Super E5" };
+let fuelLayer = null, fuelData = null, fuelBusy = false, fuelFit = true, fuelSel = null;
+if (!FUEL_NAMES[S.fuelType]) S.fuelType = "diesel";
+if (![3, 5, 10, 15, 25].includes(S.fuelRad)) S.fuelRad = 10;
+$("fuelRad").value = String(S.fuelRad);
+$("fuelOpen").checked = S.fuelOpen !== false;
+let fuelHist = {};
+try { fuelHist = JSON.parse(localStorage.getItem("fuelHist") || "{}"); } catch {}
+const fuelBase = () => NINA_LOCAL ? "" : NINA_PROXY ? NINA_PROXY.replace(/\/+$/, "") : null;
+function fmtPrice(p) {
+  const t = p.toFixed(3).replace(".", ",");
+  return t.slice(0, -1) + "<sup>" + t.slice(-1) + "</sup>";
+}
+// Verlauf je Tankstelle und Sorte: aktueller Preis, vorheriger Preis, Zeitpunkt der Änderung
+function fuelTrack(list) {
+  const now = Date.now();
+  list.forEach(st => ["diesel", "e10", "e5"].forEach(k => {
+    const p = st[k]; if (typeof p !== "number" || !(p > 0)) return;
+    const key = st.id + ":" + k, h = fuelHist[key];
+    if (!h) fuelHist[key] = { p, prev: null, at: null, seen: now };
+    else {
+      if (Math.abs(h.p - p) > 0.0005) { h.prev = h.p; h.p = p; h.at = now; }
+      h.seen = now;
+    }
+  }));
+  // Einträge, die 3 Tage nicht mehr gesehen wurden, löschen
+  for (const [k, h] of Object.entries(fuelHist)) if (now - h.seen > 3 * 86400000) delete fuelHist[k];
+  try { localStorage.setItem("fuelHist", JSON.stringify(fuelHist)); } catch {}
+}
+function fuelTrend(st, k) {
+  const h = fuelHist[st.id + ":" + k];
+  if (!h || h.prev == null || Date.now() - h.at > 24 * 3600000) return null;
+  const d = Math.round((h.p - h.prev) * 100 * 10) / 10;          // in Cent
+  return { d, at: h.at, dir: d > 0 ? "up" : d < 0 ? "down" : "same" };
+}
+async function loadFuel(force) {
+  if (mapMode !== "fuel" || fuelBusy) return;
+  const base = fuelBase();
+  if (base === null) { $("fuelNote").textContent = "Spritpreise brauchen den Cloudflare-Worker oder die PC-Version."; return; }
+  const key = S.place.lat.toFixed(2) + "," + S.place.lon.toFixed(2) + "," + S.fuelRad;
+  if (!force && fuelData && fuelData.key === key && Date.now() - fuelData.at < 5 * 60000) return renderFuel();
+  if (!fuelData || fuelData.key !== key) { $("fuelList").innerHTML = '<div class="note">Lade Spritpreise …</div>'; fuelLayer && fuelLayer.clearLayers(); }
+  fuelBusy = true;
+  try {
+    const r = await fetch(base + "/sprit?lat=" + S.place.lat.toFixed(3) + "&lng=" + S.place.lon.toFixed(3) + "&rad=" + S.fuelRad);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.message || j.error || ("Fehler " + r.status));
+    fuelTrack(j.stations || []);
+    fuelData = { key, at: Date.now(), list: j.stations || [] };
+    renderFuel();
+  } catch (e) {
+    const msg = String(e.message || e);
+    $("fuelList").innerHTML = fuelData && fuelData.key === key ? $("fuelList").innerHTML : "";
+    $("fuelNote").innerHTML = /schlüssel|key/i.test(msg)
+      ? "Für die Spritpreise fehlt noch der Tankerkönig-Schlüssel im Worker (siehe Anleitung)."
+      : "Spritpreise nicht abrufbar (" + esc(msg) + "). Neuer Versuch bei der nächsten Aktualisierung.";
+  }
+  fuelBusy = false;
+}
+function renderFuel() {
+  if (!fuelData || !fuelLayer) return;
+  const k = S.fuelType, onlyOpen = S.fuelOpen !== false;
+  const all = fuelData.list.filter(st => typeof st[k] === "number" && st[k] > 0);
+  const list = all.filter(st => !onlyOpen || st.isOpen).sort((a, b) => a[k] - b[k] || a.dist - b.dist);
+  const open = list.filter(st => st.isOpen), min = open.length ? open[0][k] : 0, max = open.length ? open[open.length - 1][k] : 0;
+  const cls = st => !st.isOpen ? "closed" : st[k] <= min + 0.0005 ? "c1" : (st[k] - min) <= (max - min) / 2 ? "c2" : "c3";
+  const trTxt = t => !t ? "" : t.dir === "same" ? "" : (t.dir === "up" ? "▲ " : "▼ ") + String(Math.abs(t.d)).replace(".", ",") + " ct";
+  fuelLayer.clearLayers();
+  list.forEach((st, i) => {
+    const t = fuelTrend(st, k);
+    L.marker([st.lat, st.lng], { pane: "traffic", zIndexOffset: (list.length - i) * 1000 + (fuelSel === st.id ? 100000 : 0), icon: L.divIcon({ className: "cw-wrap", iconSize: null,
+      html: '<div class="fu-pin ' + cls(st) + (fuelSel === st.id ? " sel" : "") + '" title="' + esc(st.brand || st.name) + '">' + fmtPrice(st[k]) +
+            (t && t.dir !== "same" ? '<span class="a ' + t.dir + '">' + (t.dir === "up" ? "▲" : "▼") + '</span>' : "") + '</div>' }) })
+      .on("click", () => selectFuel(st.id, false)).addTo(fuelLayer);
+  });
+  L.circleMarker([S.place.lat, S.place.lon], { pane: "traffic", radius: 6, color: "#fff", weight: 2, fillColor: "#4ea1ff", fillOpacity: 1, interactive: false }).addTo(fuelLayer);
+  $("fuelList").innerHTML = list.length ? list.map((st, i) => {
+    const t = fuelTrend(st, k);
+    const addr = [((st.street || "") + " " + (st.houseNumber || "")).trim(), st.place].filter(Boolean).join(", ");
+    return '<div class="fu-item' + (st.isOpen ? "" : " closed") + (fuelSel === st.id ? " sel" : "") + '" data-id="' + esc(st.id) + '">' +
+      '<span class="fu-rank">' + (i + 1) + '.</span><span class="fu-name">' + esc(st.brand || st.name) + '</span>' +
+      '<span class="fu-tr ' + (t ? t.dir : "") + '" title="' + (t ? "geändert um " + fmtTime(new Date(t.at)) : "noch keine Änderung gesehen") + '">' +
+        (t && t.dir !== "same" ? trTxt(t) + '<br><small>' + fmtTime(new Date(t.at)) + '</small>' : "") + '</span>' +
+      '<span class="fu-price">' + fmtPrice(st[k]) + '</span>' +
+      '<span class="fu-sub">' + esc(addr) + ' · ' + String(Math.round(st.dist * 10) / 10).replace(".", ",") + ' km' + (st.isOpen ? "" : " · geschlossen") + '</span></div>';
+  }).join("") : '<div class="note">Keine ' + (onlyOpen ? "geöffnete " : "") + 'Tankstelle mit ' + FUEL_NAMES[k] + '-Preis im Umkreis von ' + S.fuelRad + ' km.</div>';
+  $("fuelList").querySelectorAll(".fu-item").forEach(el => el.onclick = () => selectFuel(el.dataset.id, true));
+  document.querySelectorAll("#fuelForm [data-fuel]").forEach(b => b.classList.toggle("on", b.dataset.fuel === k));
+  if (fuelFit && list.length) {
+    fuelFit = false;
+    map.invalidateSize();
+    map.fitBounds(L.latLngBounds(list.slice(0, 15).map(st => [st.lat, st.lng]).concat([[S.place.lat, S.place.lon]])), { padding: [30, 30], maxZoom: 14 });
+  }
+  const avg = open.length ? open.reduce((a, st) => a + st[k], 0) / open.length : 0;
+  $("fuelNote").innerHTML = (open.length ? FUEL_NAMES[k] + ": günstigste " + fmtPrice(min) + " · Ø " + fmtPrice(avg) + " € · " : "") +
+    "Stand " + fmtTime(new Date(fuelData.at)) + ' · <span title="Die Pfeile zeigen die letzte Preisänderung der letzten 24 Stunden, die dieses Gerät gesehen hat">▲▼ letzte Änderung</span> · Quelle: MTS-K über ' +
+    '<a href="https://www.tankerkoenig.de" target="_blank" rel="noopener">Tankerkönig</a> (CC BY 4.0)';
+}
+function selectFuel(id, fromList) {
+  fuelSel = fuelSel === id && !fromList ? null : id;
+  const st = fuelData && fuelData.list.find(x => x.id === id);
+  if (st && fromList) map.setView([st.lat, st.lng], Math.max(map.getZoom(), 14));
+  renderFuel();
+  const el = $("fuelList").querySelector('.fu-item[data-id="' + CSS.escape(id) + '"]');
+  if (el && !fromList) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+document.querySelectorAll("#fuelForm [data-fuel]").forEach(b => b.onclick = () => { S.fuelType = b.dataset.fuel; save(); renderFuel(); });
+$("fuelRad").onchange = () => { S.fuelRad = +$("fuelRad").value; save(); fuelFit = true; loadFuel(true); };
+$("fuelOpen").onchange = () => { S.fuelOpen = $("fuelOpen").checked; save(); renderFuel(); };
 
 // ---------- Nachrichten (tagesschau / BR, Augsburger Allgemeine) ----------
 // Gezeigt werden Überschrift, kurzer Anrisstext und Link; der ganze Artikel öffnet sich bei der Quelle.
@@ -2353,7 +2518,7 @@ addEventListener("appinstalled", () => { $("installBtn").hidden = true; });
 
 // ---------- Start ----------
 function refreshAll() {
-  loadWeather(); loadWarnings(); loadTrains(); loadRadar(); loadCityWeather(); loadTraffic(); loadNews();
+  loadWeather(); loadWarnings(); loadTrains(); loadRadar(); loadCityWeather(); loadTraffic(); loadFuel(); loadNews();
   if (S.useGeo && Date.now() - geoAt > 15 * 60000) locate(false);     // Standort höchstens alle 15 Min. prüfen
   $("updated").textContent = "Stand " + fmtTime(new Date());
   scheduleRefresh();
@@ -2370,7 +2535,7 @@ addEventListener("resize", () => map.invalidateSize());
 if ("ResizeObserver" in window) {
   let rsT; new ResizeObserver(() => { clearTimeout(rsT); rsT = setTimeout(() => {
     map.invalidateSize();
-    if (mapMode !== "traffic") map.setView([S.place.lat, S.place.lon], map.getZoom(), { animate: false });
+    if (mapMode === "radar") map.setView([S.place.lat, S.place.lon], map.getZoom(), { animate: false });
   }, 150); }).observe($("map"));
 }
 $("refreshBtn").onclick = refreshAll;
