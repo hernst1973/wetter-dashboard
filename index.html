@@ -397,6 +397,7 @@
     body.map-fuel #radarwrap #map { grid-column: 1; grid-row: 3; min-height: 0; height: auto; }
     body.map-fuel #fuel { grid-column: 2; grid-row: 3; max-height: none; margin-top: 0; min-height: 0; display: flex; flex-direction: column; }
     body.map-fuel #fuelList { flex: 1; min-height: 0; overflow: auto; }
+    body.map-fuel #radarwrap:not(.big) #fuelNote { font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   }
   #traffic { max-height: 34%; overflow: auto; margin-top: 8px; }
   #radarwrap.big #traffic { max-height: 30%; }
@@ -2311,9 +2312,9 @@ function renderFuel() {
     map.fitBounds(L.latLngBounds(list.slice(0, 15).map(st => [st.lat, st.lng]).concat([[S.place.lat, S.place.lon]])), { padding: [30, 30], maxZoom: 14 });
   }
   const avg = open.length ? open.reduce((a, st) => a + st[k], 0) / open.length : 0;
-  $("fuelNote").innerHTML = (open.length ? FUEL_NAMES[k] + ": günstigste " + fmtPrice(min) + " · Ø " + fmtPrice(avg) + " € · " : "") +
-    "Stand " + fmtTime(new Date(fuelData.at)) + ' · <span title="Die Pfeile zeigen die letzte Preisänderung der letzten 24 Stunden, die dieses Gerät gesehen hat">▲▼ letzte Änderung</span> · Quelle: MTS-K über ' +
-    '<a href="https://www.tankerkoenig.de" target="_blank" rel="noopener">Tankerkönig</a> (CC BY 4.0)';
+  $("fuelNote").innerHTML = '<a href="https://www.tankerkoenig.de" target="_blank" rel="noopener">Tankerkönig</a> (MTS-K, CC BY 4.0) · Stand ' +
+    fmtTime(new Date(fuelData.at)) + (open.length ? " · günstigste " + fmtPrice(min) + " · Ø " + fmtPrice(avg) : "") +
+    ' · <span title="Die Pfeile zeigen die letzte Preisänderung der letzten 24 Stunden, die dieses Gerät gesehen hat">▲▼ = letzte Änderung</span>';
 }
 function selectFuel(id, fromList) {
   fuelSel = fuelSel === id && !fromList ? null : id;
