@@ -1626,97 +1626,36 @@ async function loadTrains() {
   }
 }
 
-// ---------- Meldungen der DB zu einzelnen Zügen (Timetables-API, über Worker bzw. PC-Version) ----------
-// z. B. „Verspätung aus vorheriger Fahrt“. Die DB liefert nur Zahlencodes; die Texte entsprechen dem DB Navigator.
-const DB_CODES = {
-  2: "Polizeiliche Ermittlung", 3: "Feuerwehreinsatz an der Strecke", 4: "Kurzfristiger Personalausfall", 5: "Ärztliche Versorgung eines Fahrgastes",
-  6: "Betätigen der Notbremse", 7: "Personen im Gleis", 8: "Notarzteinsatz am Gleis", 9: "Streikauswirkungen", 10: "Tiere im Gleis",
-  11: "Unwetter", 12: "Warten auf ein verspätetes Schiff", 13: "Pass- und Zollkontrolle", 14: "Technische Störung am Bahnhof",
-  15: "Beeinträchtigung durch Vandalismus", 16: "Entschärfung einer Fliegerbombe", 17: "Beschädigung einer Brücke", 18: "Umgestürzter Baum im Gleis",
-  19: "Unfall an einem Bahnübergang", 20: "Tiere im Gleis", 21: "Warten auf Fahrgäste aus einem anderen Zug", 22: "Witterungsbedingte Störung",
-  23: "Feuerwehreinsatz auf Bahngelände", 24: "Verspätung im Ausland", 25: "Warten auf weitere Wagen", 28: "Gegenstände im Gleis",
-  29: "Ersatzverkehr mit Bus ist eingerichtet", 31: "Bauarbeiten", 32: "Verzögerung beim Ein-/Ausstieg", 33: "Reparatur an der Oberleitung",
-  34: "Reparatur an einem Signal", 35: "Streckensperrung", 36: "Reparatur am Zug", 37: "Reparatur am Wagen", 38: "Reparatur an der Strecke",
-  39: "Anhängen von zusätzlichen Wagen", 40: "Defektes Stellwerk", 41: "Technische Störung an einem Bahnübergang",
-  42: "Außerplanmäßige Geschwindigkeitsbeschränkung", 43: "Verspätung eines vorausfahrenden Zuges", 44: "Warten auf einen entgegenkommenden Zug",
-  45: "Überholung durch anderen Zug", 46: "Warten auf freie Einfahrt", 47: "Verspätete Bereitstellung", 48: "Verspätung aus vorheriger Fahrt",
-  55: "Technische Störung an einem anderen Zug", 56: "Warten auf Fahrgäste aus einem Bus", 57: "Zusätzlicher Halt", 58: "Umleitung des Zuges",
-  59: "Schnee und Eis", 60: "Reduzierte Geschwindigkeit wegen Sturm", 61: "Türstörung", 62: "Behobene technische Störung am Zug",
-  63: "Technische Untersuchung am Zug", 64: "Weichenreparatur", 65: "Erdrutsch", 66: "Hochwasser", 67: "Behördliche Anordnung",
-  68: "Hohes Fahrgastaufkommen verlängert Ein- und Ausstieg", 69: "Zug verkehrt mit verminderter Geschwindigkeit", 70: "WLAN nicht verfügbar",
-  71: "WLAN in einzelnen Wagen nicht verfügbar", 72: "Info-/Entertainment nicht verfügbar", 73: "Heute: Mehrzweckabteil vorne",
-  74: "Heute: Mehrzweckabteil hinten", 75: "Heute: 1. Klasse vorne", 76: "Heute: 1. Klasse hinten", 77: "Ohne 1. Klasse",
-  79: "Ohne Mehrzweckabteil", 80: "Andere Reihenfolge der Wagen", 82: "Mehrere Wagen fehlen", 83: "Störung der fahrzeuggebundenen Einstiegshilfe",
-  85: "Ein Wagen fehlt", 86: "Gesamter Zug ohne Reservierung", 87: "Einzelne Wagen ohne Reservierung", 90: "Kein gastronomisches Angebot",
-  91: "Fahrradmitnahme nicht möglich", 92: "Eingeschränkte Fahrradmitnahme", 93: "Keine behindertengerechte Einrichtung",
-  94: "Ersatzbewirtschaftung", 95: "Ohne behindertengerechtes WC", 96: "Überbesetzung mit Kulanzleistungen", 97: "Überbesetzung ohne Kulanzleistungen",
-  98: "Sonstige Qualitätsmängel", 99: "Verzögerungen im Betriebsablauf"
-};
-let dbMsgs = new Map(), dbState = { eva: {}, busy: false, at: 0, key: "", err: "" };
-try { dbState.eva = JSON.parse(localStorage.getItem("dbEva") || "{}"); } catch {}
-const dbBase = () => NINA_LOCAL ? "" : NINA_PROXY ? NINA_PROXY.replace(/\/+$/, "") + "" : null;
+// ---------- Meldungen der DB zu einzelnen Zügen (OpenBoards, über Worker bzw. PC-Version) ----------
+// z. B. „Verspätung aus vorheriger Fahrt“ – dieselben Texte wie im DB Navigator. Zuordnung über Zugnummer + Sollzeit.
+let dbMsgs = new Map(), dbState = { busy: false, err: "" };
+const dbBase = () => NINA_LOCAL ? "" : NINA_PROXY ? NINA_PROXY.replace(/\/+$/, "") : null;
 const pad2 = n => String(n).padStart(2, "0");
-const irisTime = d => String(d.getFullYear()).slice(2) + pad2(d.getMonth() + 1) + pad2(d.getDate()) + pad2(d.getHours()) + pad2(d.getMinutes());
+const minKey = d => d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + pad2(d.getHours()) + pad2(d.getMinutes());
 function dbMsgsFor(d) {
   if (!d || !d.trainNo || !d.planned) return [];
-  return dbMsgs.get(d.trainNo + "|" + irisTime(d.planned)) || dbMsgs.get(d.trainNo + "|") || [];
+  return dbMsgs.get(d.trainNo + "|" + minKey(d.planned)) || dbMsgs.get(d.trainNo + "|") || [];
 }
 function msgHtml(d) {
   const m = dbMsgsFor(d);
   return m.length ? '<div class="msg">⚠ ' + m.map(esc).join(" · ") + '</div>' : "";
 }
-async function dbXml(path) {
-  const r = await fetch(dbBase() + "/db/" + path);
-  if (!r.ok) throw new Error(r.status === 503 ? "Zugangsdaten fehlen" : "DB " + r.status);
-  return new DOMParser().parseFromString(await r.text(), "text/xml");
-}
-async function dbEva(def) {
-  if (dbState.eva[def.name]) return dbState.eva[def.name];
-  for (const q of [def.name].concat(def.queries)) {
-    try {
-      const x = await dbXml("station/" + encodeURIComponent(q));
-      const st = [...x.querySelectorAll("station")].find(e => def.re.test(norm(e.getAttribute("name") || ""))) || x.querySelector("station");
-      if (st && st.getAttribute("eva")) {
-        dbState.eva[def.name] = st.getAttribute("eva").split("|")[0];
-        try { localStorage.setItem("dbEva", JSON.stringify(dbState.eva)); } catch {}
-        return dbState.eva[def.name];
-      }
-    } catch (e) { if (/Zugangsdaten/.test(e.message)) throw e; }
-  }
-  throw new Error("Bahnhof bei der DB nicht gefunden");
-}
 async function loadDbMsgs() {
-  if (dbBase() === null || dbState.busy) return;
-  const def = stationDef();
+  const base = dbBase();
+  if (base === null || dbState.busy) return;
+  // Haltestellen-Kennung (DHID) steckt in der Transitous-ID, z. B. „…_de:09761:100:12:3“ → de:09761:100
+  const id = String(S.station.id || ""), m = id.match(/de:\d{5}:\d+/);
+  const q = m ? "dhid=" + encodeURIComponent(m[0]) : /^\d{7,9}$/.test(id) ? "eva=" + id : null;
+  if (!q) return;
   dbState.busy = true;
   try {
-    const eva = await dbEva(def);
-    // Fahrplan der Stunde davor bis 2 Stunden danach (ordnet die Meldungen den Zugnummern zu) + aktuelle Änderungen
-    const now = new Date(), hours = [-1, 0, 1, 2].map(h => new Date(now.getTime() + h * 3600000));
-    const docs = await Promise.all(hours.map(h => dbXml("plan/" + eva + "/" + irisTime(h).slice(0, 6) + "/" + pad2(h.getHours())).catch(() => null)));
-    const ids = new Map();          // Fahrt-ID -> { n: Zugnummer, pt: geplante Abfahrt }
-    const take = s => {
-      const tl = s.querySelector("tl"), dp = s.querySelector("dp") || s.querySelector("ar");
-      if (tl && tl.getAttribute("n")) ids.set(s.getAttribute("id"), { n: tl.getAttribute("n"), pt: dp ? dp.getAttribute("pt") || "" : "" });
-    };
-    docs.forEach(x => x && x.querySelectorAll("timetable > s").forEach(take));
-    const ch = await dbXml("fchg/" + eva);
+    const r = await fetch(base + "/db/departures?" + q);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "DB " + r.status);
     const out = new Map();
-    ch.querySelectorAll("timetable > s").forEach(s => {
-      if (!ids.has(s.getAttribute("id"))) take(s);
-      const info = ids.get(s.getAttribute("id")); if (!info) return;
-      const seen = new Map();
-      s.querySelectorAll("m").forEach(m => {
-        const t = m.getAttribute("t"), c = +m.getAttribute("c");
-        if (m.getAttribute("del") === "1" || !(t === "d" || t === "q") || !DB_CODES[c]) return;
-        const ts = m.getAttribute("ts") || "";
-        if (!seen.has(c) || seen.get(c) < ts) seen.set(c, ts);
-      });
-      if (!seen.size) return;
-      // Verspätungsgründe zuerst, jeweils die neuesten; höchstens 3
-      const list = [...seen.entries()].sort((a, b) => (a[0] >= 70) - (b[0] >= 70) || (b[1] > a[1] ? 1 : -1)).slice(0, 3).map(([c]) => DB_CODES[c]);
-      out.set(info.n + "|" + info.pt, list);
-      if (!out.has(info.n + "|")) out.set(info.n + "|", list);
+    (j.items || []).forEach(x => {
+      out.set(x.n + "|" + (x.ts ? minKey(new Date(x.ts)) : ""), x.msgs);
+      if (!out.has(x.n + "|")) out.set(x.n + "|", x.msgs);
     });
     dbMsgs = out; dbState.err = "";
     // nur die Meldungszeilen auffrischen, die Liste selbst bleibt
