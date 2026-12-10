@@ -212,6 +212,8 @@
     padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 17px;
   }
   .dep:last-child { border-bottom: 0; }
+  .dep .msg { grid-column: 2 / -1; color: #ffb347; font-size: 13px; margin-top: -4px; line-height: 1.3; }
+  .run-msg { color: #ffb347; font-size: 14px; margin-top: 4px; }
   .dep .t { font-variant-numeric: tabular-nums; font-size: 21px; font-weight: 600; }
   .dep .late { color: var(--red); font-size: 13px; display: block; font-weight: 400; }
   .dep .ok { color: var(--green); font-size: 13px; display: block; font-weight: 400; }
@@ -934,7 +936,8 @@ function renderRun() {
   else if (pos.state === "at") st = 'Hält in <b>' + esc(S0[pos.i].name) + '</b> · Weiterfahrt ' + fmtTime(tD(S0[pos.i])) + dTxt;
   else st = 'Zwischen <b>' + esc(S0[pos.i].name) + '</b> und <b>' + esc(S0[pos.i + 1].name) + '</b> · an ' +
             fmtTime(tA(S0[pos.i + 1])) + ' (noch ' + Math.max(0, Math.ceil((tA(S0[pos.i + 1]) - now) / 60000)) + ' Min.)' + dTxt;
-  $("runStatus").innerHTML = st;
+  const rm = dbMsgsFor(runDep);
+  $("runStatus").innerHTML = st + (rm.length ? '<div class="run-msg">⚠ ' + rm.map(esc).join(" · ") + '</div>' : "");
   // Liste der Halte
   let html = "";
   S0.forEach((s, i) => {
@@ -1432,7 +1435,8 @@ async function departuresTransitous(id) {
       realtime: !!st.realTime, cancelled: !!(st.cancelled || p.cancelled || st.tripCancelled),
       line: st.routeShortName || st.displayName || "", direction: st.headsign || "",
       platform: p.track || p.scheduledTrack || "", mode: st.mode || "",
-      tripId: st.tripId, provider: "transitous"
+      tripId: st.tripId, provider: "transitous",
+      trainNo: String(st.tripShortName || "").replace(/\D/g, "") || ((st.displayName || "").match(/\((\d+)\)/) || [])[1] || ""
     };
   }).filter(Boolean);
 }
@@ -1445,7 +1449,7 @@ async function departuresRest(id) {
     realtime: d.delay != null, cancelled: !!d.cancelled,
     line: (d.line && d.line.name) || "", direction: d.direction || "",
     platform: d.platform || d.plannedPlatform || "", mode: (d.line && d.line.product) || "",
-    tripId: d.tripId, provider: "rest"
+    tripId: d.tripId, provider: "rest", trainNo: String((d.line && d.line.fahrtNr) || "")
   }));
 }
 const TRAIN_RE = /rail|suburban|long_distance|national|regional/i;
@@ -1582,7 +1586,7 @@ async function renderTrains() {
       '<div class="t">' + fmtTime(d.planned) + status + '</div>' +
       '<div class="line">' + esc(d.line) + '</div>' +
       '<div class="dir">' + esc(d.direction) + arr + '</div>' +
-      '<div class="gl">' + (d.platform ? "Gl. " + esc(d.platform) : "") + '</div></div>';
+      '<div class="gl">' + (d.platform ? "Gl. " + esc(d.platform) : "") + '</div>' + msgHtml(d) + '</div>';
   }).join("");
   const noRt = list.filter(d => !d.realtime && !d.cancelled).length;
   const rtNote = list.length && noRt >= list.length / 2
@@ -1615,10 +1619,117 @@ async function loadTrains() {
       lastSource = res[0].provider === "rest" ? "db.transport.rest" : "Transitous";
     }
     renderTrains();
+    loadDbMsgs();
   } catch (e) {
     $("board").innerHTML = '<div class="err">Abfahrten konnten nicht geladen werden (' + esc(e.message || e) + '). ' +
       'Nächster Versuch in ' + refreshMin() + (refreshMin() === 1 ? ' Minute' : ' Minuten') + ' – oder oben auf „Aktualisieren“ tippen.</div>';
   }
+}
+
+// ---------- Meldungen der DB zu einzelnen Zügen (Timetables-API, über Worker bzw. PC-Version) ----------
+// z. B. „Verspätung aus vorheriger Fahrt“. Die DB liefert nur Zahlencodes; die Texte entsprechen dem DB Navigator.
+const DB_CODES = {
+  2: "Polizeiliche Ermittlung", 3: "Feuerwehreinsatz an der Strecke", 4: "Kurzfristiger Personalausfall", 5: "Ärztliche Versorgung eines Fahrgastes",
+  6: "Betätigen der Notbremse", 7: "Personen im Gleis", 8: "Notarzteinsatz am Gleis", 9: "Streikauswirkungen", 10: "Tiere im Gleis",
+  11: "Unwetter", 12: "Warten auf ein verspätetes Schiff", 13: "Pass- und Zollkontrolle", 14: "Technische Störung am Bahnhof",
+  15: "Beeinträchtigung durch Vandalismus", 16: "Entschärfung einer Fliegerbombe", 17: "Beschädigung einer Brücke", 18: "Umgestürzter Baum im Gleis",
+  19: "Unfall an einem Bahnübergang", 20: "Tiere im Gleis", 21: "Warten auf Fahrgäste aus einem anderen Zug", 22: "Witterungsbedingte Störung",
+  23: "Feuerwehreinsatz auf Bahngelände", 24: "Verspätung im Ausland", 25: "Warten auf weitere Wagen", 28: "Gegenstände im Gleis",
+  29: "Ersatzverkehr mit Bus ist eingerichtet", 31: "Bauarbeiten", 32: "Verzögerung beim Ein-/Ausstieg", 33: "Reparatur an der Oberleitung",
+  34: "Reparatur an einem Signal", 35: "Streckensperrung", 36: "Reparatur am Zug", 37: "Reparatur am Wagen", 38: "Reparatur an der Strecke",
+  39: "Anhängen von zusätzlichen Wagen", 40: "Defektes Stellwerk", 41: "Technische Störung an einem Bahnübergang",
+  42: "Außerplanmäßige Geschwindigkeitsbeschränkung", 43: "Verspätung eines vorausfahrenden Zuges", 44: "Warten auf einen entgegenkommenden Zug",
+  45: "Überholung durch anderen Zug", 46: "Warten auf freie Einfahrt", 47: "Verspätete Bereitstellung", 48: "Verspätung aus vorheriger Fahrt",
+  55: "Technische Störung an einem anderen Zug", 56: "Warten auf Fahrgäste aus einem Bus", 57: "Zusätzlicher Halt", 58: "Umleitung des Zuges",
+  59: "Schnee und Eis", 60: "Reduzierte Geschwindigkeit wegen Sturm", 61: "Türstörung", 62: "Behobene technische Störung am Zug",
+  63: "Technische Untersuchung am Zug", 64: "Weichenreparatur", 65: "Erdrutsch", 66: "Hochwasser", 67: "Behördliche Anordnung",
+  68: "Hohes Fahrgastaufkommen verlängert Ein- und Ausstieg", 69: "Zug verkehrt mit verminderter Geschwindigkeit", 70: "WLAN nicht verfügbar",
+  71: "WLAN in einzelnen Wagen nicht verfügbar", 72: "Info-/Entertainment nicht verfügbar", 73: "Heute: Mehrzweckabteil vorne",
+  74: "Heute: Mehrzweckabteil hinten", 75: "Heute: 1. Klasse vorne", 76: "Heute: 1. Klasse hinten", 77: "Ohne 1. Klasse",
+  79: "Ohne Mehrzweckabteil", 80: "Andere Reihenfolge der Wagen", 82: "Mehrere Wagen fehlen", 83: "Störung der fahrzeuggebundenen Einstiegshilfe",
+  85: "Ein Wagen fehlt", 86: "Gesamter Zug ohne Reservierung", 87: "Einzelne Wagen ohne Reservierung", 90: "Kein gastronomisches Angebot",
+  91: "Fahrradmitnahme nicht möglich", 92: "Eingeschränkte Fahrradmitnahme", 93: "Keine behindertengerechte Einrichtung",
+  94: "Ersatzbewirtschaftung", 95: "Ohne behindertengerechtes WC", 96: "Überbesetzung mit Kulanzleistungen", 97: "Überbesetzung ohne Kulanzleistungen",
+  98: "Sonstige Qualitätsmängel", 99: "Verzögerungen im Betriebsablauf"
+};
+let dbMsgs = new Map(), dbState = { eva: {}, busy: false, at: 0, key: "", err: "" };
+try { dbState.eva = JSON.parse(localStorage.getItem("dbEva") || "{}"); } catch {}
+const dbBase = () => NINA_LOCAL ? "" : NINA_PROXY ? NINA_PROXY.replace(/\/+$/, "") + "" : null;
+const pad2 = n => String(n).padStart(2, "0");
+const irisTime = d => String(d.getFullYear()).slice(2) + pad2(d.getMonth() + 1) + pad2(d.getDate()) + pad2(d.getHours()) + pad2(d.getMinutes());
+function dbMsgsFor(d) {
+  if (!d || !d.trainNo || !d.planned) return [];
+  return dbMsgs.get(d.trainNo + "|" + irisTime(d.planned)) || dbMsgs.get(d.trainNo + "|") || [];
+}
+function msgHtml(d) {
+  const m = dbMsgsFor(d);
+  return m.length ? '<div class="msg">⚠ ' + m.map(esc).join(" · ") + '</div>' : "";
+}
+async function dbXml(path) {
+  const r = await fetch(dbBase() + "/db/" + path);
+  if (!r.ok) throw new Error(r.status === 503 ? "Zugangsdaten fehlen" : "DB " + r.status);
+  return new DOMParser().parseFromString(await r.text(), "text/xml");
+}
+async function dbEva(def) {
+  if (dbState.eva[def.name]) return dbState.eva[def.name];
+  for (const q of [def.name].concat(def.queries)) {
+    try {
+      const x = await dbXml("station/" + encodeURIComponent(q));
+      const st = [...x.querySelectorAll("station")].find(e => def.re.test(norm(e.getAttribute("name") || ""))) || x.querySelector("station");
+      if (st && st.getAttribute("eva")) {
+        dbState.eva[def.name] = st.getAttribute("eva").split("|")[0];
+        try { localStorage.setItem("dbEva", JSON.stringify(dbState.eva)); } catch {}
+        return dbState.eva[def.name];
+      }
+    } catch (e) { if (/Zugangsdaten/.test(e.message)) throw e; }
+  }
+  throw new Error("Bahnhof bei der DB nicht gefunden");
+}
+async function loadDbMsgs() {
+  if (dbBase() === null || dbState.busy) return;
+  const def = stationDef();
+  dbState.busy = true;
+  try {
+    const eva = await dbEva(def);
+    // Fahrplan der Stunde davor bis 2 Stunden danach (ordnet die Meldungen den Zugnummern zu) + aktuelle Änderungen
+    const now = new Date(), hours = [-1, 0, 1, 2].map(h => new Date(now.getTime() + h * 3600000));
+    const docs = await Promise.all(hours.map(h => dbXml("plan/" + eva + "/" + irisTime(h).slice(0, 6) + "/" + pad2(h.getHours())).catch(() => null)));
+    const ids = new Map();          // Fahrt-ID -> { n: Zugnummer, pt: geplante Abfahrt }
+    const take = s => {
+      const tl = s.querySelector("tl"), dp = s.querySelector("dp") || s.querySelector("ar");
+      if (tl && tl.getAttribute("n")) ids.set(s.getAttribute("id"), { n: tl.getAttribute("n"), pt: dp ? dp.getAttribute("pt") || "" : "" });
+    };
+    docs.forEach(x => x && x.querySelectorAll("timetable > s").forEach(take));
+    const ch = await dbXml("fchg/" + eva);
+    const out = new Map();
+    ch.querySelectorAll("timetable > s").forEach(s => {
+      if (!ids.has(s.getAttribute("id"))) take(s);
+      const info = ids.get(s.getAttribute("id")); if (!info) return;
+      const seen = new Map();
+      s.querySelectorAll("m").forEach(m => {
+        const t = m.getAttribute("t"), c = +m.getAttribute("c");
+        if (m.getAttribute("del") === "1" || !(t === "d" || t === "q") || !DB_CODES[c]) return;
+        const ts = m.getAttribute("ts") || "";
+        if (!seen.has(c) || seen.get(c) < ts) seen.set(c, ts);
+      });
+      if (!seen.size) return;
+      // Verspätungsgründe zuerst, jeweils die neuesten; höchstens 3
+      const list = [...seen.entries()].sort((a, b) => (a[0] >= 70) - (b[0] >= 70) || (b[1] > a[1] ? 1 : -1)).slice(0, 3).map(([c]) => DB_CODES[c]);
+      out.set(info.n + "|" + info.pt, list);
+      if (!out.has(info.n + "|")) out.set(info.n + "|", list);
+    });
+    dbMsgs = out; dbState.err = "";
+    // nur die Meldungszeilen auffrischen, die Liste selbst bleibt
+    document.querySelectorAll("#board .dep").forEach(row => {
+      const d = shownDeps[+row.dataset.i]; if (!d) return;
+      const old = row.querySelector(".msg"); if (old) old.remove();
+      const h = msgHtml(d); if (h) row.insertAdjacentHTML("beforeend", h);
+    });
+    if (runDep && runData) renderRun();
+  } catch (e) {
+    dbState.err = String(e.message || e);
+  }
+  dbState.busy = false;
 }
 
 // ---------- Radar: Niederschlag (DWD) + Bewölkung (Open-Meteo) ----------
