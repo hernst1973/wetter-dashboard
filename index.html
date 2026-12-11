@@ -430,6 +430,10 @@
   #radarwrap.big #traffic { max-height: 30%; }
   body.map-traffic #routeForm { display: flex; }
   #routeForm { gap: 6px; align-items: center; margin-bottom: 8px; }
+  .cam-chk { white-space: nowrap; margin-left: 4px; }
+  .cam-note { color: var(--muted); }
+  .cam-pin { transform: translate(-50%, -50%); background: #f1f1f1; color: #111; border: 2px solid #d33; border-radius: 10px; padding: 0 5px;
+             font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: 0 1px 3px #0008; line-height: 16px; }
   .rt-field { flex: 1; min-width: 0; }
   #radarwrap .rt-field input { width: 100%; }
   #routeForm .results { z-index: 1100; min-width: 260px; max-width: calc(100vw - 32px); }
@@ -532,6 +536,7 @@
       <button id="rtSwap" class="btn swap" type="button" title="Start und Ziel tauschen" aria-label="Start und Ziel tauschen">⇄</button>
       <div class="search rt-field"><input id="rtTo" type="search" placeholder="Ziel eingeben …" autocomplete="off" aria-label="Ziel der Route"><div class="results down" id="rtToRes"></div></div>
       <button id="rtClear" class="btn" type="button" title="Route entfernen" aria-label="Route entfernen" hidden>✕</button>
+      <label class="chk cam-chk" title="Fest installierte Blitzer aus OpenStreetMap – nur zur Information vor der Fahrt"><input type="checkbox" id="camToggle"> 📷 Blitzer</label>
     </div>
     <div id="fuelForm" class="fuel-only">
       <div class="seg" role="group" aria-label="Kraftstoff"><button type="button" class="btn" data-fuel="diesel">Diesel</button><button type="button" class="btn" data-fuel="e10">E10</button><button type="button" class="btn" data-fuel="e5">Super</button></div>
@@ -548,7 +553,7 @@
       <input type="range" id="timeSlider" min="0" max="0" value="0" aria-label="Zeitpunkt des Radarbilds">
       <span id="frameTime"></span>
     </div>
-    <div id="traffic" class="traffic-only"><div id="routeSum"></div><div id="trafficList"></div><div class="note" id="trafficNote"></div></div>
+    <div id="traffic" class="traffic-only"><div id="routeSum"></div><div id="trafficList"></div><div class="note" id="trafficNote"></div><div class="note cam-note" id="camNote" hidden></div></div>
     <div id="ev" class="ev-only"><div id="evList"></div><div class="note" id="evNote"></div></div>
     <div id="fuel" class="fuel-only"><div id="fuelList"></div><div class="note" id="fuelNote"></div></div>
   </section>
@@ -757,6 +762,7 @@ function setPlace(p) {
   if (mapMode === "traffic") { trafficFit = true; if (!RT.from) RT.data = null; loadTraffic(); }
   if (mapMode === "fuel") { fuelFit = true; loadFuel(true); }
   if (mapMode === "ev") { evFit = true; loadEv(); }
+  if (camOn) loadCams();
   rtPlaceholder();
 }
 
@@ -2273,6 +2279,7 @@ function setMapMode(m) {
   document.body.classList.toggle("map-ev", ev);
   $("modeRadar").classList.toggle("on", mapMode === "radar"); $("modeTraffic").classList.toggle("on", tr); $("modeFuel").classList.toggle("on", fu); $("modeEv").classList.toggle("on", ev);
   $("radarTitle").textContent = tr ? "Verkehr" : fu ? "Tanken" : ev ? "Laden" : "Wetterradar";
+  if (!tr && camOn) setCams(false);                   // Blitzer-Ebene nur im Modus Verkehr und nur auf Wunsch
   if (ev) {
     if (!evLayer) evLayer = L.layerGroup().addTo(map);
     if (!map.hasLayer(evLayer)) evLayer.addTo(map);
@@ -2304,6 +2311,62 @@ function setMapMode(m) {
 $("modeRadar").onclick = () => setMapMode("radar");
 $("modeTraffic").onclick = () => setMapMode("traffic");
 $("modeFuel").onclick = () => setMapMode("fuel");
+
+// ---------- Feste Blitzer (OpenStreetMap, ODbL) – nur als separate Ebene zum Ansehen vor der Fahrt ----------
+// Rechtlich: § 23 Abs. 1c StVO verbietet, sich während der Fahrt vor Blitzern warnen zu lassen. Daher:
+// Ebene ist beim Start immer aus (wird nicht gespeichert), folgt nicht dem Standort, warnt nicht, kein Ton, keine Annäherungsanzeige.
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+let camLayer = null, camOn = false, camBusy = false;
+function camArea() {        // Gebiet um den gewählten Ort, auf 0,5° gerastert, damit der Zwischenspeicher greift
+  const la = Math.round(S.place.lat * 2) / 2, lo = Math.round(S.place.lon * 2) / 2;
+  return { key: la + "," + lo, s: la - 0.6, w: lo - 0.9, n: la + 0.6, e: lo + 0.9 };
+}
+async function loadCams() {
+  if (!camOn || camBusy) return;
+  const a = camArea();
+  let cache = {}; try { cache = JSON.parse(localStorage.getItem("camCache") || "{}"); } catch {}
+  let hit = cache[a.key];
+  if (!hit || Date.now() - hit.at > 7 * 86400000) {                     // Blitzer ändern sich selten: 1 Woche speichern
+    camBusy = true; $("camNote").hidden = false; $("camNote").textContent = "Lade feste Blitzer …";
+    const q = '[out:json][timeout:60];(node["highway"="speed_camera"](' + [a.s, a.w, a.n, a.e].map(x => x.toFixed(2)).join(",") + '););out body;';
+    for (const url of OVERPASS) {
+      try {
+        const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+        if (!r.ok) throw new Error(r.status);
+        const j = await r.json();
+        hit = { at: Date.now(), list: (j.elements || []).map(e => ({ lat: e.lat, lon: e.lon, max: (e.tags || {}).maxspeed || "",
+          typ: (e.tags || {}).speed_camera || "" })) };
+        cache[a.key] = hit;
+        try { localStorage.setItem("camCache", JSON.stringify(cache)); } catch {}
+        break;
+      } catch {}
+    }
+    camBusy = false;
+    if (!camOn) return;
+    if (!hit) { $("camNote").textContent = "Feste Blitzer gerade nicht abrufbar (OpenStreetMap-Server ausgelastet)."; return; }
+  }
+  renderCams(hit);
+}
+function renderCams(hit) {
+  if (!camLayer) camLayer = L.layerGroup();
+  camLayer.clearLayers();
+  hit.list.forEach(c => {
+    const kind = c.typ === "traffic_signals" ? "Ampelblitzer" : c.typ === "average_speed" ? "Abschnittskontrolle" : "Fester Blitzer";
+    L.marker([c.lat, c.lon], { pane: "traffic", interactive: true, keyboard: false,
+      icon: L.divIcon({ className: "cw-wrap", iconSize: null, html: '<div class="cam-pin">📷' + (/^\d+$/.test(c.max) ? " " + c.max : "") + '</div>' }) })
+      .bindTooltip(kind + (c.max ? " · " + esc(c.max) + " km/h" : "")).addTo(camLayer);
+  });
+  if (!map.hasLayer(camLayer)) camLayer.addTo(map);
+  $("camNote").hidden = false;
+  $("camNote").innerHTML = hit.list.length + " feste Blitzer im Umkreis (" + 'Daten: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>' +
+    ", unvollständig, Stand " + new Date(hit.at).toLocaleDateString("de-DE") + "). Nur zur Information vor der Fahrt – während der Fahrt ist die Nutzung verboten (§ 23 Abs. 1c StVO).";
+}
+function setCams(on) {
+  camOn = !!on; $("camToggle").checked = camOn;
+  if (camOn) loadCams();
+  else { if (camLayer && map.hasLayer(camLayer)) map.removeLayer(camLayer); $("camNote").hidden = true; }
+}
+$("camToggle").onchange = () => setCams($("camToggle").checked);
 $("modeEv").onclick = () => setMapMode("ev");
 
 // ---------- Laden: öffentliche E-Ladesäulen aus dem Ladesäulenregister der Bundesnetzagentur (CC BY 4.0) ----------
